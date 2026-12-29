@@ -73,7 +73,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 </section>
 </div>
 <fieldset style="border:0;padding:0;margin:16px 0 0"><legend style="padding:0 0 6px">O que procurar?</legend><div class="acoes"><button id="mCorpo" aria-pressed="true">Corpo parecido</button><button id="mCena" aria-pressed="false">A mesma cena</button></div></fieldset>
-<label style="display:block;margin-top:16px">Procurar corpos em <select id="onde"><option value="br">Fotos do Brasil primeiro</option><option value="tudo">Qualquer lugar</option></select></label><label for="dica" style="display:block;margin-top:16px">Assunto, em português ou inglês (para corpo parecido, pode deixar vazio)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
+<label style="display:block;margin-top:16px">Quem procurar <select id="quem"><option value="m">Mulheres</option><option value="h">Homens</option><option value="t">Tanto faz</option></select></label><label style="display:block;margin-top:16px">Procurar corpos em <select id="onde"><option value="br">Fotos do Brasil primeiro</option><option value="tudo">Qualquer lugar</option></select></label><label for="dica" style="display:block;margin-top:16px">Assunto, em português ou inglês (para corpo parecido, pode deixar vazio)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
 <details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0">Fontes de fotos</summary><p class="f">Sem conta: Flickr, Openverse, Wikimedia Commons, Dailymotion e Internet Archive. Com uma chave gratuita do <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">Pexels</a>, entra também um banco grande de fotos de gente de corpo inteiro. A chave fica só neste aparelho.</p><label for="pexels">Chave do Pexels (opcional)</label><input type="password" id="pexels" autocomplete="off"><div class="acoes" style="margin-top:8px"><button id="esquecer">Esquecer fotos já vistas</button></div></details>
 <div class="acoes" style="margin-top:12px"><button id="conf" disabled>Conferir medidas</button><button class="vai" id="web" disabled>Procurar na internet</button><button id="vai" disabled>Procurar nos arquivos</button><button id="parar" hidden>Parar</button><span id="msg" role="status" class="f"></span></div>
 <section class="painel" id="fora" style="margin-top:16px" hidden><h2>Procurar na internet</h2>
@@ -95,7 +95,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 20</p>
+<p class="f" id="versao">Versão 21</p>
 </main>
 <script src="motor.js?v=13"></script>
 <script src="corpo/corpo.js?v=17"></script>
@@ -446,7 +446,7 @@ async function procurarCorpo() {
     achados.sort(ordem); { const visto = new Set(); achados = achados.filter(a => { const k = [a.corpo, a.partes[0][1], a.partes[1]?.[1] ?? 0].map(v => v.toFixed(3)).join(); return !visto.has(k) && visto.add(k); }); }
     { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.min(40, Math.max(bons, 24))); }
     { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.max(bons, 6)); }
-    diag.proj = { alvo: usoProj.alvo, escolha: $('proj').value, v: alvoCorpo.projV ?? null, medidas: usoProj.feitos, tiradas: achados.filter(a => a.projFora).length };
+    diag.quem = $('quem').value; diag.proj = { aviso: $('projT').textContent.slice(0, 120), alvo: usoProj.alvo, escolha: $('proj').value, v: alvoCorpo.projV ?? null, medidas: usoProj.feitos, tiradas: achados.filter(a => a.projFora).length };
     Object.assign(diag, { linhas: C.linhas(alvoCorpo), manual: Object.keys(alvoCorpo.man || {}), problemas: C.problemas(alvoCorpo), recusadas: achados.filter(a => a.prob.length).length, gente, comparaveis, busca: { w: fonte.width, h: fonte.height, partesVisiveis: alvoCorpo.vis.slice(11, 29).filter(v => v >= 0.5).length, larguras: alvoCorpo.larg?.map(v => v && +v.toFixed(2)) ?? null }, melhores: achados.slice(0, 8).map(a => [a.corpo && +a.corpo.toFixed(2), a.nivel]) });
     for (const a of achados) { a.quadro ??= await lerQuadro(a.q); a.outros = [...new Set(a.outros.filter(o => o[1] !== a.t).sort((x, y) => y[0] - x[0]).map(o => o[1]))]; }
     pintarCorpo(Q, gente); msg(`${comparaveis} de ${gente} pessoas puderam ser comparadas, em ${num((performance.now() - t0) / 1000)} s.` + (Object.keys(C.linhas(alvoCorpo)).length < 3 ? ' No seu frame não deu para medir o contorno do tronco. Prefira um frame de frente, com o quadril visível e os braços afastados.' : ''));
@@ -472,6 +472,13 @@ function regua(nome, campo, chave, med, a) {
   return el('div', { className: 'regua' }, l, i);
 }
 // Separa erro de medida (linha fora do corpo) de erro da ideia (linha certa, mas a pessoa não é parecida)
+// Nota baixa sem motivo não ensina nada: um toque diz o que estava diferente
+const MOTIVOS = { magra: 'Mais magra', larga: 'Mais larga', peito: 'Peito', cintura: 'Cintura', quadril: 'Quadril', pernas: 'Pernas', sexo: 'Homem ou mulher', roupa: 'Roupa esconde' };
+function motivos(chave, med, faixa) {
+  const ja = () => notas.find(n => n.chave === chave), bs = Object.entries(MOTIVOS).map(([k, nome]) => { const b = el('button', { textContent: nome, style: 'font-size:14px;padding:8px 12px;white-space:nowrap' }); b.k = k; b.onclick = () => { const v = ja(), m = new Set(v?.motivos); m.has(k) ? m.delete(k) : m.add(k); notas = [...notas.filter(x => x.chave !== chave), { ...med, ...v, chave, motivos: [...m] }]; salvar(); pinta(); }; return b; });
+  const d = el('div', {}, el('span', { className: 'f', textContent: 'O que estava diferente?' }), el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px' }, ...bs));
+  const pinta = () => { const v = ja(); d.hidden = !(v?.acertoCorpo < 50); for (const b of bs) b.setAttribute('aria-pressed', !!v?.motivos?.includes(b.k)); }; faixa.addEventListener('change', pinta); pinta(); return d;
+}
 function linhasRuins(chave, med) {
   const ja = () => notas.find(n => n.chave === chave), b = el('button', { textContent: 'As linhas estão erradas', style: 'font-size:14px;padding:6px 10px' }), pinta = () => b.setAttribute('aria-pressed', !!ja()?.linhasErradas); pinta();
   b.onclick = () => { const v = ja(), n = { ...med, ...v, chave, linhasErradas: !v?.linhasErradas }; notas = [...notas.filter(x => x.chave !== chave), n]; salvar(); pinta(); }; return b;
@@ -480,12 +487,12 @@ const PERTO = ['Os mais próximos', 'A proporção não bateu, ou a medida não 
 const TIT = [PERTO, ['Proporções próximas', 'A relação entre peito, cintura e quadril é próxima.'], ['Corpo parecido', 'A relação entre peito, cintura e quadril é quase igual.']];
 function pintarCorpo(alvo, gente) {
   const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
-  const cartao = a => {
+  const cartao = a => { let nota;
     const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
     const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, fonte: a.q.midia.fonte, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, proj: a.projV == null ? null : +a.projV.toFixed(4), prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
     const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Diferença da proporção: ${num(a.corpo * 100, 0)}%` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
       el('span', { className: 'f', textContent: emPalavras(a) + (a.proj ? ` · Peito ${PROJ[a.proj]}` + (a.projFora ? ', diferente do seu frame' : '') : '') }), a.prob.length ? el('span', { className: 'f', textContent: `Medida pouco confiável: ${a.prob.map(k => PORQUE[k]).join('; ')}.` }) : '',
-      regua('Proporção', 'acertoCorpo', chave, med, a), linhasRuins(chave, med)); i.a = a; return i;
+      nota = regua('Proporção', 'acertoCorpo', chave, med, a), motivos(chave, med, nota.querySelector('input')), linhasRuins(chave, med)); i.a = a; return i;
   };
   for (const n of [2, 1, 0]) {
     const [t, d] = TIT[n], l = achados.filter(a => a.nivel === n); if (!l.length) continue;
@@ -525,8 +532,13 @@ const TEMAS_CURVA = ['fitness model', 'contemporary dancer', 'flamenco dancer', 
 const TEMAS_BR = ['passista de samba', 'musa fitness', 'rainha de bateria', 'dançarina brasileira', 'modelo brasileira', 'sambista carnaval', 'samba no pé', 'brazilian samba dancer', 'brazilian fitness model', 'dança de salão', 'zouk brasileiro', 'forró dança', 'fisiculturismo brasileiro', 'vôlei de praia', 'professora de zumba', 'bailarina brasileira', 'rio carnival dancer', 'modelo plus size brasileira', 'personal trainer brasileira', 'brazil fashion week'];
 const MENOR = /\b(child\w*|kids?|teen\w*|toddler|baby|school|youth|minor|infantil|infantis|juvenil|mirim|bebê|crian[çc]a\w*|menin[ao]s?|adolesc\w*)(?![\wÀ-ú])/i; // só adultos nas comparações de corpo
 $('onde').value = lerMem('br-onde', 'br'); $('onde').onchange = e => gravarMem('br-onde', e.target.value);
+const TEMAS_H = ['male fitness model', 'man full body portrait', 'male dancer', 'bodybuilder posing', 'male swimmer athlete', 'strongman competitor', 'rugby player standing', 'wrestler standing', 'male model runway', 'male yoga instructor', 'male volleyball player', 'male contemporary dancer', 'plus size male model', 'male weightlifter', 'male personal trainer'];
+const TEMAS_H_BR = ['modelo masculino brasileiro', 'fisiculturismo masculino', 'capoeira roda', 'sambista homem', 'brazilian male dancer', 'jogador vôlei de praia', 'lutador jiu jitsu', 'brazilian male model', 'mestre sala carnaval'];
+const TEMAS_M = ['female bodybuilder', 'woman weightlifter', 'women figure competitor', 'woman crossfit athlete', 'woman swimmer athlete'];
+const SO_HOMEM = /strongman|rugby|wrestler|\bman\b|judo|shot put|bodybuilder posing|powerlifter|weightlifter standing|swimmer athlete standing|pole vault|gymnast|track and field|triathlete|crossfit athlete$|fisiculturismo|street dancer|^personal trainer$|sambista/;
+$('quem').value = lerMem('br-quem', 'm'); $('quem').onchange = e => gravarMem('br-quem', e.target.value);
 const temasDoCorpo = () => {
-  const l = temasPelaForma(); if ($('onde').value !== 'br') return l; const br = misturar(TEMAS_BR), r = []; while (br.length) r.push(...br.splice(0, 3), l.shift()); return r.concat(l).filter(Boolean); // três do Brasil para cada um de fora
+  const quem = $('quem').value, serve = t => quem !== 'm' || !SO_HOMEM.test(t), l = quem === 'h' ? misturar(TEMAS_H) : [...temasPelaForma().filter(serve), ...(quem === 'm' ? misturar(TEMAS_M) : misturar(TEMAS_H))]; if ($('onde').value !== 'br') return l; const br = misturar(quem === 'h' ? TEMAS_H_BR : TEMAS_BR.filter(serve)), r = []; while (br.length) r.push(...br.splice(0, 3), l.shift()); return r.concat(l).filter(Boolean); // três do Brasil para cada um de fora
 };
 const temasPelaForma = () => { // escolhe pela forma medida (ou corrigida) no frame; todos os grupos entram, muda quem vem primeiro
   const c = Q?.corpo, L = c ? C.linhas(c) : {}, curva = L.cintura && L.quadris && L.cintura.v / L.quadris.v < 0.74, largo = L.cintura && L.quadris && (L.cintura.v + L.quadris.v) / 2 > 0.72;
@@ -541,7 +553,7 @@ async function procurarAberto(q, continuar) {
   if (!leva || !ordemTemas.length) ordemTemas = temasDoCorpo(); const temas = modo === 'corpo' ? [...new Set([q, ...ordemTemas].filter(Boolean))] : [q];
   for (let n = 0; n < LEVAS; n++) {
     const tema = temas[leva % temas.length], r = await umaLeva(tema, modo === 'corpo' ? paginas[tema] || 0 : leva); if (r && modo === 'corpo') { paginas[tema] = r.total ? (paginas[tema] || 0) + 1 : 0; gravarMem('br-paginas', paginas); } if (!r) { if (!n) { $('parar').hidden = true; return false; } if (++caiuTudo > 1) break; leva++; continue; }
-    leva++; soma += r.ok; motivos = r.motivos; if (diag) Object.assign(diag, { assunto: q, tema, levas: leva, vieram: soma, motivos });
+    leva++; soma += r.ok; motivos = r.motivos; if (diag) Object.assign(diag, { assunto: q, tema, parado: parar, levas: leva, vieram: soma, motivos });
     if (modo !== 'corpo' || parar || achados.filter(a => a.nivel && a.q.midia.web).length >= BASTA) break;
     if (n < LEVAS - 1) msg(`${achados.filter(a => a.nivel).length} parecidas em ${quadros.length} imagens. Buscando mais…`);
   }
@@ -680,7 +692,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v20\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v21\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
