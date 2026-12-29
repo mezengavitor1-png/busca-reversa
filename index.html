@@ -95,7 +95,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 21</p>
+<p class="f" id="versao">Versão 22</p>
 </main>
 <script src="motor.js?v=13"></script>
 <script src="corpo/corpo.js?v=17"></script>
@@ -416,9 +416,9 @@ async function projDoFrame() { // devolve reto, meio, proj ou null (não usar ou
   catch (x) { console.warn(x); $('projT').textContent = 'Projeção desligada: ' + x.message + '.'; $('proj').value = 'nao'; return null; }
 }
 $('proj').onchange = () => { $('projT').textContent = $('proj').value === 'auto' ? '' : $('proj').value === 'nao' ? 'A busca vai usar só as larguras.' : 'Vou usar a sua escolha.'; $('refaz').hidden = !quadros.length || !diag; if ($('proj').value === 'auto') projDoFrame(); };
-async function filtrarProj(lista) { // só nos que passaram pela largura, porque é lento
+async function filtrarProj(lista) { // só nos primeiros da lista, porque é lento
   const alvo = await projDoFrame(); let feitos = 0; if (!alvo) return { alvo, feitos };
-  for (const [i, a] of lista.filter(a => a.nivel).slice(0, 6).entries()) {
+  for (const [i, a] of lista.slice(0, 4).entries()) {
     msg(`Medindo a projeção: ${i + 1}`); try { a.projV = await medirProj((await lerQuadro(a.q)).c, a.b, { x: 0, y: 0, k: 1 }); } catch (e) { console.warn(e); $('projT').textContent = 'Projeção desligada: ' + e.message + '.'; $('proj').value = 'nao'; break; }
     a.proj = classe(a.projV); feitos++; if (a.proj && a.proj !== alvo && a.proj !== 'meio' && alvo !== 'meio') { a.nivel = 0; a.projFora = true; }
   }
@@ -437,7 +437,7 @@ async function procurarCorpo() {
       for (const b of q.corpos) { const r = medirContra(b, q); if (!r) continue; comparaveis++; const m = q.midia, a = porM.get(m), n = { ...r, q, t: q.t, b, corpoModo: true, outros: a?.outros || [] }; if (q.t != null) n.outros.push([r.nota, q.t]); if (!a || r.nota > a.nota) porM.set(m, n); }
       $('prog').value = (i + 1) / quadros.length; if (i % 3 === 0) { msg(`Medindo corpos: ${i + 1} de ${quadros.length}`); await new Promise(r => setTimeout(r)); }
     }
-    const ordem = (a, b) => b.nivel - a.nivel || !!a.prob.length - !!b.prob.length || b.nota - a.nota; achados = [...porM.values()].sort(ordem);
+    const rt = rendeu(), valor = a => a.nota * pesoTema(rt, a.q.midia.tema), ordem = (a, b) => b.nivel - a.nivel || !!a.projFora - !!b.projFora || valor(b) - valor(a); achados = [...porM.values()].sort(ordem);
     for (const [i, a] of achados.slice(0, 32).entries()) {
       const k = a.b.caixa; if (a.b.zoom) continue; msg(`Medindo de perto: ${i + 1}`); await new Promise(r => setTimeout(r));
       const n = await ampliar(await lerQuadro(a.q), a.b); a.b.zoom = true; if (!n) continue; n.zoom = true; const r = medirContra(n, a.q); if (r) { a.q.corpos[a.q.corpos.indexOf(a.b)] = n; Object.assign(a, r, { b: n }); }
@@ -445,7 +445,7 @@ async function procurarCorpo() {
     const usoProj = await filtrarProj(achados.sort(ordem));
     achados.sort(ordem); { const visto = new Set(); achados = achados.filter(a => { const k = [a.corpo, a.partes[0][1], a.partes[1]?.[1] ?? 0].map(v => v.toFixed(3)).join(); return !visto.has(k) && visto.add(k); }); }
     { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.min(40, Math.max(bons, 24))); }
-    { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.max(bons, 6)); }
+    { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.max(bons, 12)); }
     diag.quem = $('quem').value; diag.proj = { aviso: $('projT').textContent.slice(0, 120), alvo: usoProj.alvo, escolha: $('proj').value, v: alvoCorpo.projV ?? null, medidas: usoProj.feitos, tiradas: achados.filter(a => a.projFora).length };
     Object.assign(diag, { linhas: C.linhas(alvoCorpo), manual: Object.keys(alvoCorpo.man || {}), problemas: C.problemas(alvoCorpo), recusadas: achados.filter(a => a.prob.length).length, gente, comparaveis, busca: { w: fonte.width, h: fonte.height, partesVisiveis: alvoCorpo.vis.slice(11, 29).filter(v => v >= 0.5).length, larguras: alvoCorpo.larg?.map(v => v && +v.toFixed(2)) ?? null }, melhores: achados.slice(0, 8).map(a => [a.corpo && +a.corpo.toFixed(2), a.nivel]) });
     for (const a of achados) { a.quadro ??= await lerQuadro(a.q); a.outros = [...new Set(a.outros.filter(o => o[1] !== a.t).sort((x, y) => y[0] - x[0]).map(o => o[1]))]; }
@@ -479,6 +479,10 @@ function motivos(chave, med, faixa) {
   const d = el('div', {}, el('span', { className: 'f', textContent: 'O que estava diferente?' }), el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px' }, ...bs));
   const pinta = () => { const v = ja(); d.hidden = !(v?.acertoCorpo < 50); for (const b of bs) b.setAttribute('aria-pressed', !!v?.motivos?.includes(b.k)); }; faixa.addEventListener('change', pinta); pinta(); return d;
 }
+function maisComo(a) { // usa as palavras do título, que costumam levar à mesma série de vídeos ou fotos
+  const q = (a.q.midia.nome.match(/[\p{L}]{3,}/gu) || []).filter(w => !/^(the|and|for|com|para|dos|das|jpg|img|dsc|video|vídeo|full|part)$/i.test(w)).slice(0, 5).join(' '); if (!q) return '';
+  const b = el('button', { textContent: 'Buscar mais como esta', style: 'font-size:14px;padding:8px 12px' }); b.onclick = () => { if (ocupado) return msg('Espere a busca atual terminar ou toque em Parar.'); $('dica').value = q; $('web').scrollIntoView({ block: 'center' }); $('web').click(); }; return b;
+}
 function linhasRuins(chave, med) {
   const ja = () => notas.find(n => n.chave === chave), b = el('button', { textContent: 'As linhas estão erradas', style: 'font-size:14px;padding:6px 10px' }), pinta = () => b.setAttribute('aria-pressed', !!ja()?.linhasErradas); pinta();
   b.onclick = () => { const v = ja(), n = { ...med, ...v, chave, linhasErradas: !v?.linhasErradas }; notas = [...notas.filter(x => x.chave !== chave), n]; salvar(); pinta(); }; return b;
@@ -489,17 +493,17 @@ function pintarCorpo(alvo, gente) {
   const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
   const cartao = a => { let nota;
     const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
-    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, fonte: a.q.midia.fonte, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, proj: a.projV == null ? null : +a.projV.toFixed(4), prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
+    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { titulo: a.q.midia.web ? a.q.midia.nome.slice(0, 80) : undefined, tema: a.q.midia.tema, fonte: a.q.midia.fonte, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, proj: a.projV == null ? null : +a.projV.toFixed(4), prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
     const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Diferença da proporção: ${num(a.corpo * 100, 0)}%` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
       el('span', { className: 'f', textContent: emPalavras(a) + (a.proj ? ` · Peito ${PROJ[a.proj]}` + (a.projFora ? ', diferente do seu frame' : '') : '') }), a.prob.length ? el('span', { className: 'f', textContent: `Medida pouco confiável: ${a.prob.map(k => PORQUE[k]).join('; ')}.` }) : '',
-      nota = regua('Proporção', 'acertoCorpo', chave, med, a), motivos(chave, med, nota.querySelector('input')), linhasRuins(chave, med)); i.a = a; return i;
+      nota = regua('Proporção', 'acertoCorpo', chave, med, a), motivos(chave, med, nota.querySelector('input')), linhasRuins(chave, med), a.q.midia.web ? maisComo(a) : ''); i.a = a; return i;
   };
   for (const n of [2, 1, 0]) {
     const [t, d] = TIT[n], l = achados.filter(a => a.nivel === n); if (!l.length) continue;
     if (n) S.append(el('h2', { textContent: t }), el('p', { className: 'f', textContent: d }), el('div', { className: 'lista' }, ...l.map(cartao)));
-    else S.append(el('details', {}, el('summary', { textContent: `Ver ${l.length} que não passaram`, style: 'cursor:pointer;padding:12px 0' }), el('p', { className: 'f', textContent: d }), el('div', { className: 'lista' }, ...l.map(cartao))));
+    else S.append(el('details', { open: !achados[0].nivel }, el('summary', { textContent: achados[0].nivel ? `Ver mais ${l.length}` : `Os ${l.length} mais próximos`, style: 'cursor:pointer;padding:12px 0' }), el('p', { className: 'f', textContent: d }), el('div', { className: 'lista' }, ...l.map(cartao))));
   }
-  if (achados.length && !achados[0].nivel) S.prepend(el('h2', { textContent: 'Ninguém parecido até agora' }), el('p', { textContent: `Medi ${gente} pessoas e nenhuma passou. As menos distantes ficaram guardadas abaixo, só para conferência.` }));
+  if (achados.length && !achados[0].nivel) S.prepend(el('h2', { textContent: 'Os melhores até agora' }), el('p', { textContent: `Medi ${gente} pessoas. Nenhuma bateu as três proporções, mas estas chegaram mais perto. Dê a nota: a próxima busca segue os assuntos de que você gostou.` }));
   if (achados.length) { if (achados[0].nivel) abrirCorpo(achados[0]); } else S.append(el('h2', { textContent: 'Ninguém para comparar' }), el('p', { textContent: gente ? `Vi ${gente} pessoas, mas o corpo aparece pouco demais para medir. Tente outro assunto ou um frame com o corpo inteiro.` : 'Não achei pessoas nessas imagens.' }));
   $('res').scrollIntoView({ block: 'start' });
 }
@@ -525,11 +529,11 @@ $('esquecer').onclick = () => { vistas.clear(); for (const k in paginas) delete 
 $('pexels').value = lerMem('br-pexels', ''); $('pexels').onchange = e => { gravarMem('br-pexels', e.target.value.trim()); msg(e.target.value.trim() ? 'Chave guardada neste aparelho.' : 'Chave removida.'); };
 const LEVAS = 8, BASTA = 8; // no modo corpo segue sozinho até juntar 8 pessoas parecidas vindas da internet ou completar 8 levas
 // Temas que costumam mostrar adultos de corpo inteiro. O assunto digitado vem primeiro; depois a busca alterna.
-const TEMAS = ['contemporary dancer', 'fitness model', 'fashion model runway', 'samba dancer', 'yoga instructor', 'flamenco dancer', 'figure competition athlete', 'salsa dancer', 'woman full body portrait', 'man full body portrait', 'sportswear model', 'pilates instructor', 'ballet dancer rehearsal', 'track and field athlete', 'gymnast adult', 'aerobics instructor', 'street dancer', 'model standing studio', 'personal trainer', 'volleyball player standing', 'beach volleyball player', 'triathlete', 'jazz dancer', 'pole vault athlete'];
+const TEMAS = ['fitness model', 'fashion model runway', 'samba dancer', 'flamenco dancer', 'figure competition athlete', 'woman full body portrait', 'man full body portrait', 'sportswear model', 'pilates instructor', 'ballet dancer rehearsal', 'track and field athlete', 'gymnast adult', 'aerobics instructor', 'street dancer', 'model standing studio', 'personal trainer', 'volleyball player standing', 'beach volleyball player', 'triathlete', 'pole vault athlete'];
 // Corpos mais largos quase não aparecem nos temas acima
-const TEMAS_LARGO = ['plus size model', 'curvy woman full body', 'bodybuilder posing', 'belly dancer', 'plus size dancer', 'powerlifter', 'swimmer athlete standing', 'wrestler standing', 'curvy fitness', 'plus size fashion', 'weightlifter standing', 'shot put athlete', 'strongman competitor', 'plus size yoga', 'curvy model studio', 'rugby player standing', 'judo athlete', 'crossfit athlete'];
-const TEMAS_CURVA = ['fitness model', 'contemporary dancer', 'flamenco dancer', 'belly dancer', 'plus size model', 'curvy woman full body', 'beach volleyball player', 'figure competition athlete', 'samba dancer', 'curvy model studio', 'aerobics instructor', 'woman full body portrait'];
-const TEMAS_BR = ['passista de samba', 'musa fitness', 'rainha de bateria', 'dançarina brasileira', 'modelo brasileira', 'sambista carnaval', 'samba no pé', 'brazilian samba dancer', 'brazilian fitness model', 'dança de salão', 'zouk brasileiro', 'forró dança', 'fisiculturismo brasileiro', 'vôlei de praia', 'professora de zumba', 'bailarina brasileira', 'rio carnival dancer', 'modelo plus size brasileira', 'personal trainer brasileira', 'brazil fashion week'];
+const TEMAS_LARGO = ['plus size model', 'curvy woman full body', 'bodybuilder posing', 'belly dancer', 'plus size dancer', 'powerlifter', 'swimmer athlete standing', 'wrestler standing', 'curvy fitness', 'plus size fashion', 'weightlifter standing', 'shot put athlete', 'strongman competitor', 'curvy model studio', 'rugby player standing', 'judo athlete', 'crossfit athlete'];
+const TEMAS_CURVA = ['curvy model photoshoot', 'curvy fashion model', 'curvy model runway', 'curvy fitness model', 'plus size model runway', 'fitness model', 'flamenco dancer', 'belly dancer', 'plus size model', 'curvy woman full body', 'beach volleyball player', 'figure competition athlete', 'samba dancer', 'curvy model studio', 'aerobics instructor', 'woman full body portrait'];
+const TEMAS_BR = ['modelo curvy brasileira', 'modelo plus size desfile', 'passista de samba', 'musa fitness', 'rainha de bateria', 'dançarina brasileira', 'modelo brasileira', 'sambista carnaval', 'samba no pé', 'brazilian samba dancer', 'brazilian fitness model', 'fisiculturismo brasileiro', 'vôlei de praia', 'professora de zumba', 'bailarina brasileira', 'rio carnival dancer', 'modelo plus size brasileira', 'personal trainer brasileira', 'brazil fashion week'];
 const MENOR = /\b(child\w*|kids?|teen\w*|toddler|baby|school|youth|minor|infantil|infantis|juvenil|mirim|bebê|crian[çc]a\w*|menin[ao]s?|adolesc\w*)(?![\wÀ-ú])/i; // só adultos nas comparações de corpo
 $('onde').value = lerMem('br-onde', 'br'); $('onde').onchange = e => gravarMem('br-onde', e.target.value);
 const TEMAS_H = ['male fitness model', 'man full body portrait', 'male dancer', 'bodybuilder posing', 'male swimmer athlete', 'strongman competitor', 'rugby player standing', 'wrestler standing', 'male model runway', 'male yoga instructor', 'male volleyball player', 'male contemporary dancer', 'plus size male model', 'male weightlifter', 'male personal trainer'];
@@ -537,7 +541,14 @@ const TEMAS_H_BR = ['modelo masculino brasileiro', 'fisiculturismo masculino', '
 const TEMAS_M = ['female bodybuilder', 'woman weightlifter', 'women figure competitor', 'woman crossfit athlete', 'woman swimmer athlete'];
 const SO_HOMEM = /strongman|rugby|wrestler|\bman\b|judo|shot put|bodybuilder posing|powerlifter|weightlifter standing|swimmer athlete standing|pole vault|gymnast|track and field|triathlete|crossfit athlete$|fisiculturismo|street dancer|^personal trainer$|sambista/;
 $('quem').value = lerMem('br-quem', 'm'); $('quem').onchange = e => gravarMem('br-quem', e.target.value);
+// Aprende com as notas: assunto que rendeu vem primeiro e vai mais fundo; o que só levou nota baixa sai
+const rendeu = () => { const r = {}; for (const n of notas) if (n.tema && n.acertoCorpo != null) { const t = r[n.tema] ??= { n: 0, sim: 0 }; t.n++; t.sim += n.acertoCorpo >= 50; } return r; };
+const pesoTema = (r, t) => ((r[t]?.sim || 0) + 0.3) / ((r[t]?.n || 0) + 2);
 const temasDoCorpo = () => {
+  const r = rendeu(), l = temasNovos().filter(t => !(r[t]?.n >= 3 && !r[t].sim)), bons = Object.keys(r).filter(t => r[t].sim && pesoTema(r, t) >= 0.3).sort((a, b) => pesoTema(r, b) - pesoTema(r, a)).slice(0, 4), novos = l.filter(t => !bons.includes(t)), o = [];
+  if (!bons.length) return l; for (let i = 0; novos.length; i++) o.push(bons[i % bons.length], novos.shift()); return o; // um que já rendeu, um novo
+};
+const temasNovos = () => {
   const quem = $('quem').value, serve = t => quem !== 'm' || !SO_HOMEM.test(t), l = quem === 'h' ? misturar(TEMAS_H) : [...temasPelaForma().filter(serve), ...(quem === 'm' ? misturar(TEMAS_M) : misturar(TEMAS_H))]; if ($('onde').value !== 'br') return l; const br = misturar(quem === 'h' ? TEMAS_H_BR : TEMAS_BR.filter(serve)), r = []; while (br.length) r.push(...br.splice(0, 3), l.shift()); return r.concat(l).filter(Boolean); // três do Brasil para cada um de fora
 };
 const temasPelaForma = () => { // escolhe pela forma medida (ou corrigida) no frame; todos os grupos entram, muda quem vem primeiro
@@ -550,7 +561,7 @@ async function procurarAberto(q, continuar) {
   if (!continuar) { leva = 0; achados = []; if (modo === 'corpo' && quadros.some(x => x.midia.web)) { quadros = quadros.filter(x => !x.midia.web); quadros.forEach((x, i) => { x.id = i; x.pendente = true; }); W.forEach(w => pedir(w, 'limpar')); $('folha').textContent = ''; } } else if (q !== assuntoAtual) leva = 0; assuntoAtual = q; let soma = 0, motivos = [], caiuTudo = 0;
   parar = false; $('parar').disabled = false; $('parar').hidden = modo !== 'corpo';
   if (modo === 'corpo') { travar(true); msg('Medindo o seu frame…'); try { await medirFrame(); } catch (e) { console.warn(e); } travar(false); }
-  if (!leva || !ordemTemas.length) ordemTemas = temasDoCorpo(); const temas = modo === 'corpo' ? [...new Set([q, ...ordemTemas].filter(Boolean))] : [q];
+  if (!leva || !ordemTemas.length) ordemTemas = temasDoCorpo(); const temas = modo === 'corpo' ? (q ? [q, ...ordemTemas.flatMap((t, i) => i % 2 ? [t, q] : [t])] : ordemTemas) : [q];
   for (let n = 0; n < LEVAS; n++) {
     const tema = temas[leva % temas.length], r = await umaLeva(tema, modo === 'corpo' ? paginas[tema] || 0 : leva); if (r && modo === 'corpo') { paginas[tema] = r.total ? (paginas[tema] || 0) + 1 : 0; gravarMem('br-paginas', paginas); } if (!r) { if (!n) { $('parar').hidden = true; return false; } if (++caiuTudo > 1) break; leva++; continue; }
     leva++; soma += r.ok; motivos = r.motivos; if (diag) Object.assign(diag, { assunto: q, tema, parado: parar, levas: leva, vieram: soma, motivos });
@@ -692,7 +703,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v21\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v22\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
