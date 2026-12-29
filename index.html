@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Busca reversa por frame</title>
+<meta name="claude:search" content="Ferramenta de busca reversa por imagem e vídeo que roda no navegador. A pessoa escolhe um frame, procura na internet ou nos próprios arquivos e vê onde aquele frame aparece, com o contorno geométrico, o instante no vídeo e um controle de sobreposição. Também compara pose e proporções do corpo por esqueleto. Visual de folha de contato fotográfica, preto com marcações vermelhas. Também: reverse image search, busca por similaridade.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#151311;--sup:#24211e;--ink:#f7f3ec;--fraco:#b8b0a5;--lapis:#ff4a3d;--linha:#48423c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+main,header{max-width:1240px;margin:auto;padding:16px max(16px,3vw)}
+h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:40px}h2{font-size:28px}h3{font-size:21px}
+p{margin:6px 0;max-width:66ch}.f{color:var(--fraco)}
+.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:640px){.duas{grid-template-columns:minmax(0,1fr)}h1{font-size:34px}}
+.painel{background:var(--sup);padding:16px;display:flex;flex-direction:column;gap:12px}
+.solta{outline:3px solid var(--lapis)}
+.visor{background:#000;height:300px;display:grid;place-items:center;overflow:hidden;position:relative}
+.visor canvas,.visor video{max-width:100%;max-height:300px;display:block}
+.visor p{padding:20px;text-align:center}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.arq,select{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:9px 16px;border:1px solid var(--linha);background:#36312c;color:var(--ink);border-radius:3px;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.arq:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:#151311}
+.vai{background:var(--lapis);border-color:var(--lapis);color:#190402;font-size:19px;padding:12px 30px}
+.arq input{position:absolute;opacity:0;width:1px;height:1px}
+:focus-visible,.arq:focus-within{outline:3px solid #fff;outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--lapis);height:44px;margin:0}
+input[type=text]{font:16px Barlow,sans-serif;min-height:44px;width:100%;background:#000;color:var(--ink);border:1px solid var(--linha);padding:8px 12px}
+.folha{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:4px;background:#000;padding:8px;height:300px;overflow-y:auto;align-content:start}
+.folha figure{margin:0;font-size:13px;color:var(--fraco);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.folha img{width:100%;height:54px;object-fit:cover;display:block}
+.folha p{grid-column:1/-1;padding:12px}
+progress{width:100%;height:6px;accent-color:var(--lapis)}
+#res{padding-top:14px}
+#palco{background:#000;display:grid;place-items:center}
+#palco canvas{max-width:100%;max-height:64vh;display:block}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin:0}
+.nums dt{color:var(--fraco);font-size:14px}.nums dd{margin:0;font:600 28px/1.1 "Barlow Condensed",sans-serif}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:14px;margin:14px 0 28px}
+.motores{display:flex;flex-wrap:wrap;gap:8px}.motores a{font-weight:600;min-height:44px;padding:9px 16px;border:1px solid var(--linha);background:#36312c;border-radius:3px;text-decoration:none}
+a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow-wrap:anywhere}#salvar img{max-width:100%;max-height:220px;display:block}
+.item{background:var(--sup);display:flex;flex-direction:column;gap:8px;padding:8px}
+.item>button{padding:0;border:0;background:#000;display:block;border-radius:0}
+.item canvas{width:100%;height:140px;object-fit:contain;display:block}
+.item.on{outline:3px solid var(--lapis)}
+.item .acoes button{padding:6px 10px;font-size:14px;flex:1;justify-content:center}
+.item span{font-size:14px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1>Busca reversa por frame</h1>
+<p class="f">Encontra onde um frame aparece, na internet ou nos seus arquivos, mesmo cortado ou girado. Ou encontra outras pessoas na mesma pose e com proporções parecidas.</p></header>
+<main>
+<div class="duas">
+<section class="painel" id="pBusca"><h2>O que procurar</h2>
+<div class="visor"><p class="f" id="vazioQ">Escolha uma foto, ou um vídeo para pausar no frame certo. Também dá para colar uma imagem.</p><video id="vq" muted playsinline hidden></video><canvas id="cq" hidden></canvas></div>
+<div id="tempoQ" hidden><input type="range" id="tq" min="0" max="1" step="0.01" value="0" aria-label="Instante do vídeo"><div class="acoes"><button id="menos">Frame anterior</button><button id="mais">Próximo frame</button><button id="usar">Usar este frame</button></div></div>
+<div class="acoes"><label class="arq">Escolher foto ou vídeo<input type="file" id="fq" accept="image/*,video/*"></label><button id="cortar" disabled aria-pressed="false">Marcar só uma parte</button><button id="inteiro" hidden>Usar inteira</button></div>
+</section>
+<section class="painel" id="pAcervo"><h2>Nos seus arquivos</h2>
+<div class="folha" id="folha"><p class="f">Carregue várias fotos e vídeos de uma vez.</p></div>
+<progress id="prog" max="1" value="0" hidden></progress>
+<div class="acoes"><label class="arq">Adicionar arquivos<input type="file" id="fa" accept="image/*,video/*" multiple></label>
+<select id="passo" aria-label="Intervalo entre frames lidos dos vídeos"><option value="0.5">Ler vídeo a cada 0,5 s</option><option value="1" selected>Ler vídeo a cada 1 s</option><option value="3">Ler vídeo a cada 3 s</option></select><button id="limpar" hidden>Esvaziar</button></div>
+</section>
+</div>
+<fieldset style="border:0;padding:0;margin:16px 0 0"><legend style="padding:0 0 6px">O que tem que ser igual?</legend><div class="acoes"><button id="mCena" aria-pressed="true">A mesma cena</button><button id="mCorpo" aria-pressed="false">A mesma pose e corpo</button></div></fieldset>
+<div id="pesoBox" hidden><label for="peso">O que pesa mais: <span id="pesoTxt">pose e corpo por igual</span></label><input type="range" id="peso" min="10" max="90" value="50"></div>
+<label for="dica" style="display:block;margin-top:16px">Assunto, para procurar na internet (em inglês costuma achar mais)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
+<div class="acoes" style="margin-top:12px"><button class="vai" id="web" disabled>Procurar na internet</button><button id="vai" disabled>Procurar nos arquivos</button><span id="msg" role="status" class="f"></span></div>
+<section class="painel" id="fora" style="margin-top:16px" hidden><h2>Procurar na internet</h2>
+<p>Os acervos abertos não responderam. Confira a conexão e tente de novo. Se preferir, salve o frame abaixo (toque e segure, ou botão direito) e envie em um destes buscadores:</p>
+<div id="salvar"></div>
+<div class="motores"><a href="https://images.google.com/" target="_blank" rel="noopener">Google Lens</a><a href="https://yandex.com/images/" target="_blank" rel="noopener">Yandex</a><a href="https://www.bing.com/visualsearch" target="_blank" rel="noopener">Bing</a><a href="https://tineye.com/" target="_blank" rel="noopener">TinEye</a></div>
+<p>Baixe o que eles acharem e adicione em "Nos seus arquivos" para conferir a geometria. </p></section>
+<section id="res" hidden>
+<div id="grande" hidden><h2 id="tit"></h2><p class="f" id="sub"></p>
+<div id="palco"><canvas id="cg"></canvas></div>
+<div id="ctrl"><label for="alfa" id="alfaTxt">Sobreposição do seu frame</label><input type="range" id="alfa" min="0" max="100" value="0">
+<div class="acoes"><button id="dif" aria-pressed="false">Mostrar diferença</button><button id="pts" aria-pressed="false">Mostrar pontos</button></div></div>
+<dl class="nums" id="nums" style="margin:16px 0 28px"></dl></div>
+<div id="secs"></div>
+<section id="paginas" hidden style="margin-bottom:28px"><h2>Páginas que citam a imagem</h2><p class="f">Indicadas pelo índice da internet. As que o motor confirmou aparecem acima.</p><ul id="pag"></ul></section>
+<section class="painel"><h2>Me ajude a calibrar</h2><p>Marque nos resultados o que está certo e o que está errado. Depois copie o relatório e cole na nossa conversa. Ele leva só as medidas, sem imagens, nomes de arquivos ou endereços.</p>
+<label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
+<div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
+</section>
+</main>
+<script src="motor.js"></script>
+<script src="corpo/corpo.js"></script>
+<script src="fontes.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), LADO = 640, M = criarMotor();
+const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
+const msg = t => { $('msg').textContent = t; };
+const relogio = t => { const c = Math.round(t * 100); return `${c / 6000 | 0}:${String((c / 100 | 0) % 60).padStart(2, '0')},${String(c % 100).padStart(2, '0')}`; };
+const num = (v, d = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------- workers ----------
+const codigo = `const M=(${criarMotor})(),base=[];let q=null;onmessage=e=>{const{n,op,a}=e.data;let r;try{
+if(op==='add'){const f=M.extrair(a.g,a.w,a.h);base.push({id:a.id,f});r=f.n}
+if(op==='limpar'){base.length=0;r=0}
+if(op==='busca'){q=M.preparar(a.g,a.w,a.h);r=M.buscar(q,base,p=>postMessage({n,p}))}
+if(op==='refinar')r=M.refinar(Float32Array.from(a.Q),a.qw,a.qh,Float32Array.from(a.F),a.fw,a.fh,a.H);
+if(op==='quadro'){q=q&&q.k===a.k?q:Object.assign(M.preparar(a.Q,a.qw,a.qh),{k:a.k});const x=M.buscar(q,[{id:0,f:M.extrair(a.F,a.fw,a.fh)}]).achados[0];r=x?{...x,...M.refinar(Float32Array.from(a.Q),a.qw,a.qh,Float32Array.from(a.F),a.fw,a.fh,x.H)}:null}
+postMessage({n,r})}catch(x){postMessage({n,erro:String(x)})}}`;
+const url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' })), espera = new Map();
+let seq = 0;
+const W = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => {
+  const w = new Worker(url); w.fila = 0;
+  w.onmessage = ({ data: d }) => { const e = espera.get(d.n); if (!e) return; if ('p' in d) return e.p?.(d.p); espera.delete(d.n); w.fila--; d.erro ? e.no(new Error(d.erro)) : e.ok(d.r); };
+  return w;
+});
+const pedir = (w, op, a, p) => new Promise((ok, no) => { const n = ++seq; espera.set(n, { ok, no, p }); w.fila++; w.postMessage({ n, op, a }); });
+const livre = () => W.reduce((a, b) => b.fila < a.fila ? b : a);
+
+// ---------- leitura de mídia ----------
+const tam = (w, h, m = LADO) => { const k = Math.min(m / Math.max(w, h), 2); return [Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k))]; };
+function pixels(src, w, h) {
+  const c = el('canvas', { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2] + 0.5;
+  return { c, g, w, h };
+}
+const abrirImg = async b => { const u = URL.createObjectURL(b), i = new Image(); i.src = u; try { await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } };
+const evento = (e, ok, ms = 8000) => new Promise((r, n) => { const t = setTimeout(() => n(new Error('tempo esgotado')), ms); e.addEventListener(ok, () => { clearTimeout(t); r(); }, { once: true }); e.addEventListener('error', () => { clearTimeout(t); n(new Error('formato não suportado')); }, { once: true }); });
+async function abrirVideo(b, v = el('video')) { v.muted = true; v.playsInline = true; v.preload = 'auto'; const p = evento(v, 'loadeddata', 20000); v.src = URL.createObjectURL(b); v.load(); await p; return v; }
+async function ir(v, t) { t = Math.max(0, Math.min(t, (v.duration || 0) - 0.02)); if (Math.abs(v.currentTime - t) < 1e-4) return; const p = evento(v, 'seeked'); v.currentTime = t; await p; }
+const ehVideo = f => f.type.startsWith('video') || /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(f.name);
+
+// ---------- acervo ----------
+let quadros = [], midias = 0, ocupado = false;
+const travar = b => { ocupado = b; $('vai').disabled = b || !Q || !quadros.length; $('web').disabled = b || !Q; $('limpar').disabled = b; $('prog').hidden = !b; if (b) $('prog').value = 0; };
+async function guardar(src, w0, h0, midia, t) {
+  const [w, h] = tam(w0, h0), p = pixels(src, w, h), m = pixels(p.c, 128, 96);
+  const ap = M.aparencia(m.c.getContext('2d').getImageData(0, 0, 128, 96).data, 128, 96);
+  const blob = await new Promise(r => p.c.toBlob(r, 'image/jpeg', 0.92));
+  const q = { id: quadros.length, midia, t, w, h, blob, ap }; quadros.push(q);
+  if (q.id < 240) $('folha').append(el('figure', {}, el('img', { src: URL.createObjectURL(blob), alt: '' }), t == null ? midia.nome : relogio(t)));
+  return pedir(livre(), 'add', { id: q.id, g: p.g, w, h });
+}
+async function adicionar(fs) {
+  if (ocupado || !fs.length) return;
+  travar(true); if (!quadros.length) $('folha').textContent = '';
+  const ruins = [], fim = []; let k = 0;
+  for (const f of fs) {
+    msg(`Lendo ${f.name}`);
+    try {
+      const midia = { n: midias++, nome: f.name, f, video: ehVideo(f) };
+      if (midia.video) {
+        const v = await abrirVideo(f), d = isFinite(v.duration) ? v.duration : 0, passo = midia.passo = Math.max(+$('passo').value, d / 400);
+        for (let t = 0; t < Math.max(d, 0.01); t += passo) {
+          await ir(v, t); fim.push(guardar(v, v.videoWidth, v.videoHeight, midia, v.currentTime));
+          $('prog').value = (k + Math.min(1, t / (d || 1))) / fs.length; if (fim.length % 8 === 0) await Promise.all(fim);
+        }
+        URL.revokeObjectURL(v.src);
+      } else { const i = await abrirImg(f); fim.push(guardar(i, i.naturalWidth, i.naturalHeight, midia, null)); if (fim.length % 8 === 0) await Promise.all(fim); }
+    } catch (e) { ruins.push(f.name); }
+    $('prog').value = ++k / fs.length;
+  }
+  await Promise.allSettled(fim); travar(false); $('limpar').hidden = !quadros.length;
+  msg(`${quadros.length} imagens prontas para a busca.` + (ruins.length ? ` Não consegui abrir: ${ruins.join(', ')}.` : ''));
+}
+$('fa').onchange = e => { const f = [...e.target.files]; e.target.value = ''; adicionar(f); };
+$('limpar').onclick = () => { quadros = []; W.forEach(w => pedir(w, 'limpar')); $('folha').replaceChildren(el('p', { className: 'f', textContent: 'Carregue várias fotos e vídeos de uma vez.' })); $('limpar').hidden = true; $('res').hidden = $('paginas').hidden = true; travar(false); msg(''); };
+
+// ---------- frame buscado ----------
+let fonte = null, Q = null, corte = null, vUrl = null;
+function mostrarQ() {
+  const c = $('cq'), k = Math.min(1, 1000 / Math.max(fonte.width, fonte.height)); c.width = fonte.width * k; c.height = fonte.height * k;
+  const x = c.getContext('2d'); x.drawImage(fonte, 0, 0, c.width, c.height);
+  if (corte) { const r = corte.map((v, i) => v * (i % 2 ? c.height : c.width)); x.fillStyle = '#000a'; x.beginPath(); x.rect(0, 0, c.width, c.height); x.rect(...r); x.fill('evenodd'); x.strokeStyle = '#ff4a3d'; x.lineWidth = 4; x.strokeRect(...r); }
+  $('fora').hidden = true; c.hidden = false; $('vq').hidden = $('vazioQ').hidden = true; $('cortar').disabled = false; $('inteiro').hidden = !corte;
+}
+function montarQ() {
+  const [a, b, c, d] = corte || [0, 0, 1, 1], w = fonte.width * c, h = fonte.height * d, r = el('canvas', { width: Math.max(8, w), height: Math.max(8, h) });
+  r.getContext('2d').drawImage(fonte, fonte.width * a, fonte.height * b, w, h, 0, 0, r.width, r.height);
+  Q = pixels(r, ...tam(w, h)); travar(ocupado);
+}
+function usarFonte(s, w, h) { fonte = el('canvas', { width: w, height: h }); fonte.getContext('2d').drawImage(s, 0, 0, w, h); corte = null; mostrarQ(); montarQ(); }
+async function escolherQ(f) {
+  try {
+    msg(''); $('tempoQ').hidden = true;
+    if (ehVideo(f)) {
+      if (vUrl) URL.revokeObjectURL(vUrl); const v = $('vq'); await abrirVideo(f, v); vUrl = v.src;
+      $('cq').hidden = $('vazioQ').hidden = true; v.hidden = false; $('tempoQ').hidden = false; $('tq').max = v.duration; $('tq').value = 0; $('cortar').disabled = true; Q = null; travar(ocupado);
+      msg('Arraste até o frame e toque em "Usar este frame".');
+    } else { const i = await abrirImg(f); usarFonte(i, i.naturalWidth, i.naturalHeight); }
+  } catch (e) { msg('Não consegui abrir esse arquivo neste navegador.'); }
+}
+$('fq').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) escolherQ(f); };
+$('tq').oninput = e => { const v = $('vq'); v.hidden = false; $('cq').hidden = true; v.currentTime = +e.target.value; };
+const pular = d => { const v = $('vq'); v.hidden = false; $('cq').hidden = true; $('tq').value = v.currentTime = Math.max(0, v.currentTime + d); };
+$('menos').onclick = () => pular(-1 / 30); $('mais').onclick = () => pular(1 / 30);
+$('usar').onclick = () => { const v = $('vq'); usarFonte(v, v.videoWidth, v.videoHeight); msg('Frame escolhido.'); };
+$('cortar').onclick = () => { const on = $('cortar').getAttribute('aria-pressed') !== 'true'; $('cortar').setAttribute('aria-pressed', on); $('cq').style.touchAction = on ? 'none' : ''; $('cq').style.cursor = on ? 'crosshair' : ''; msg(on ? 'Arraste sobre a imagem para marcar a parte que interessa.' : ''); };
+$('inteiro').onclick = () => { corte = null; mostrarQ(); montarQ(); };
+{ let a = null; const pos = e => { const r = $('cq').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(v => Math.max(0, Math.min(1, v))); };
+  $('cq').onpointerdown = e => { if ($('cortar').getAttribute('aria-pressed') === 'true') { a = pos(e); $('cq').setPointerCapture(e.pointerId); } };
+  $('cq').onpointermove = e => { if (a) { const b = pos(e); corte = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; mostrarQ(); } };
+  $('cq').onpointerup = $('cq').onpointercancel = () => { if (!a) return; a = null; if (corte && (corte[2] < 0.04 || corte[3] < 0.04)) corte = null; mostrarQ(); montarQ(); $('cortar').click(); }; }
+addEventListener('paste', e => { const f = [...e.clipboardData.files][0]; if (f) escolherQ(f); });
+for (const [p, fn] of [['pBusca', f => escolherQ(f[0])], ['pAcervo', adicionar]]) {
+  $(p).ondragover = e => { e.preventDefault(); $(p).classList.add('solta'); }; $(p).ondragleave = () => $(p).classList.remove('solta');
+  $(p).ondrop = e => { e.preventDefault(); $(p).classList.remove('solta'); const f = [...e.dataTransfer.files]; if (f.length) fn(f); };
+}
+
+try { $('dica').value = sessionStorage.getItem('br-dica') || ''; } catch (e) {}
+$('dica').oninput = e => { try { sessionStorage.setItem('br-dica', e.target.value); } catch (x) {} };
+
+// ---------- busca ----------
+let achados = [], notas = [], buscaN = 0, atual = null;
+try { notas = JSON.parse(localStorage.getItem('br-notas') || '[]'); $('falta').value = localStorage.getItem('br-falta') || ''; } catch (e) {}
+const salvar = () => { try { localStorage.setItem('br-notas', JSON.stringify(notas)); localStorage.setItem('br-falta', $('falta').value); } catch (e) {} $('cont').textContent = notas.length ? `${notas.length} avaliações guardadas` : ''; };
+$('falta').oninput = salvar;
+const lerQuadro = async q => pixels(await abrirImg(q.blob), q.w, q.h);
+
+async function procurar() {
+  travar(true); $('res').hidden = true; buscaN++; const alvo = Q, t0 = performance.now(), pr = W.map(() => 0);
+  try {
+    msg('Comparando a geometria…');
+    const rs = await Promise.all(W.map((w, i) => pedir(w, 'busca', { g: alvo.g, w: alvo.w, h: alvo.h }, p => { pr[i] = p; $('prog').value = 0.6 * pr.reduce((a, b) => a + b) / W.length; })));
+    let g = rs.flatMap(r => r.achados).sort((a, b) => b.inliers - a.inliers);
+    msg('Alinhando os pixels…');
+    g = (await Promise.all(g.slice(0, 60).map(async a => {
+      const q = quadros[a.id], f = await lerQuadro(q), r = await pedir(livre(), 'refinar', { Q: alvo.g, qw: alvo.w, qh: alvo.h, F: f.g, fw: f.w, fh: f.h, H: a.H });
+      return { ...a, ...r, q, quadro: f, t: q.t };
+    })));
+    const nota = a => a.ncc * 100 + Math.min(40, a.inliers / 5), porM = new Map();
+    g.sort((a, b) => nota(b) - nota(a));
+    for (const a of g) { const m = porM.get(a.q.midia); if (m) m.outros.push(a.t); else porM.set(a.q.midia, Object.assign(a, { outros: [] })); }
+    achados = [...porM.values()];
+    const vids = achados.filter(a => a.q.midia.video).slice(0, 3);
+    for (const [i, a] of vids.entries()) { msg('Localizando o frame exato no vídeo…'); $('prog').value = 0.65 + 0.35 * i / vids.length; await afinar(a, alvo); }
+    for (const a of achados) a.mesma = a.ncc >= M.AJUSTE.nccMesma;
+    achados.sort((a, b) => b.mesma - a.mesma || nota(b) - nota(a));
+    const m = pixels(alvo.c, 128, 96), ap = M.aparencia(m.c.getContext('2d').getImageData(0, 0, 128, 96).data, 128, 96), visto = new Set(porM.keys());
+    const par = quadros.map(q => [M.cosseno(ap, q.ap), q]).sort((a, b) => b[0] - a[0]).filter(([s, q]) => s > 0.6 && !visto.has(q.midia) && visto.add(q.midia)).slice(0, 8);
+    pintar(alvo, par); msg(`Busca feita em ${num((performance.now() - t0) / 1000)} s.`);
+  } catch (e) { console.error(e); msg('A busca falhou: ' + e.message); }
+  travar(false);
+}
+// Do frame amostrado ao frame exato: varre o intervalo e fica com o que melhor correlaciona
+async function afinar(a, alvo) {
+  const m = a.q.midia; let v;
+  try {
+    v = await abrirVideo(m.f); let melhor = a.t;
+    const rodada = async ts => {
+      const fs = []; for (const t of ts) { if (t < 0 || t > v.duration) continue; await ir(v, t); fs.push([v.currentTime, pixels(v, a.q.w, a.q.h)]); }
+      const rs = await Promise.all(fs.map(([, f], i) => pedir(W[i % W.length], 'quadro', { k: buscaN, Q: alvo.g, qw: alvo.w, qh: alvo.h, F: f.g, fw: f.w, fh: f.h })));
+      rs.forEach((r, i) => { if (r && r.ncc > a.ncc + 1e-4) { Object.assign(a, r, { quadro: fs[i][1], t: melhor = fs[i][0] }); } });
+    };
+    const p = m.passo / 6; await rodada([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5].map(k => a.t + k * p));
+    const c = melhor; await rodada([-3, -2, -1, 1, 2, 3].map(k => c + k * Math.min(p / 3, 1 / 30)));
+  } catch (e) { console.warn(e); } finally { if (v) URL.revokeObjectURL(v.src); }
+}
+$('vai').onclick = () => { $('paginas').hidden = true; modo === 'corpo' ? procurarCorpo() : procurar(); };
+
+// ---------- pose e proporções do corpo ----------
+const C = criarCorpo(); let modo = 'cena', detector = null, alvoCorpo = null;
+const trocarModo = m => { modo = m; $('mCena').setAttribute('aria-pressed', m === 'cena'); $('mCorpo').setAttribute('aria-pressed', m === 'corpo'); $('pesoBox').hidden = m !== 'corpo'; $('res').hidden = true; msg(m === 'corpo' ? 'Se houver mais de uma pessoa no frame, use "Marcar só uma parte" para escolher.' : ''); };
+$('mCena').onclick = () => trocarModo('cena'); $('mCorpo').onclick = () => trocarModo('corpo');
+$('peso').oninput = e => { const v = +e.target.value; $('pesoTxt').textContent = v < 40 ? 'a pose' : v > 60 ? 'as proporções do corpo' : 'pose e corpo por igual'; };
+$('peso').onchange = () => { if (modo === 'corpo' && alvoCorpo && !$('res').hidden && !ocupado) procurarCorpo(); };
+const carregar = () => detector ??= (async () => {
+  const baixar = async (u, tot, base) => { const r = await fetch(u); if (!r.ok) throw new Error('não consegui baixar o detector de pose'); const l = r.body.getReader(), ps = []; let n = 0; for (;;) { const { done, value } = await l.read(); if (done) break; ps.push(value); n += value.length; msg(`Baixando o detector de pose (só na primeira vez): ${Math.min(100, Math.round((base + n) / 19e4))}%`); } return new Blob(ps); };
+  const modelo = await baixar('corpo/pose.bin', 0, 0), wasm = await baixar('corpo/vision_wasm_internal.wasm', 0, modelo.size);
+  const V = await import('./corpo/visao.mjs');
+  // A silhueta só funciona na placa de vídeo; sem ela, compara só pelo esqueleto
+  const criar = async gpu => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: new URL('corpo/vision_wasm_internal.js', document.baseURI).href, wasmBinaryPath: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })) },
+    { baseOptions: { modelAssetBuffer: new Uint8Array(await modelo.arrayBuffer()), delegate: gpu ? 'GPU' : 'CPU' }, runningMode: 'IMAGE', numPoses: 4, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, outputSegmentationMasks: gpu });
+  try { const d = await criar(true); d.detect(el('canvas', { width: 64, height: 64 })).close?.(); return d; } catch (e) { console.warn('sem GPU', e); return criar(false); }
+})().catch(e => { detector = null; throw e; });
+async function corpos(c) {
+  const d = await carregar(), r = d.detect(c), out = r.landmarks.map((l, i) => { const m = r.segmentationMasks?.[i]; return C.montar(l, r.worldLandmarks[i], m?.getAsFloat32Array(), m?.width, m?.height, c.width, c.height); });
+  r.close?.(); return out;
+}
+async function procurarCorpo() {
+  travar(true); $('res').hidden = true; const t0 = performance.now();
+  try {
+    await carregar(); const area = c => (c.caixa[2] - c.caixa[0]) * (c.caixa[3] - c.caixa[1]);
+    Q.corpos ??= await corpos(Q.c); alvoCorpo = Q.corpos.slice().sort((a, b) => area(b) - area(a))[0];
+    if (!alvoCorpo) throw new Error('não achei uma pessoa no seu frame. Tente um frame com o corpo mais visível.');
+    const peso = $('peso').value / 100, porM = new Map(); let gente = 0;
+    for (const [i, q] of quadros.entries()) {
+      q.corpos ??= await corpos((await lerQuadro(q)).c); gente += q.corpos.length;
+      for (const b of q.corpos) { const r = C.comparar(alvoCorpo, b, peso); if (!r || !r.nivel) continue; const m = q.midia, a = porM.get(m), n = { ...r, q, t: q.t, b, corpoModo: true, outros: a?.outros || [] }; if (q.t != null) n.outros.push([r.nota, q.t]); if (!a || r.nota > a.nota) porM.set(m, n); }
+      $('prog').value = (i + 1) / quadros.length; if (i % 3 === 0) { msg(`Lendo a pose: ${i + 1} de ${quadros.length}`); await new Promise(r => setTimeout(r)); }
+    }
+    achados = [...porM.values()].sort((a, b) => b.nivel - a.nivel || b.nota - a.nota).slice(0, 40);
+    for (const a of achados) { a.quadro = await lerQuadro(a.q); a.outros = [...new Set(a.outros.filter(o => o[1] !== a.t).sort((x, y) => y[0] - x[0]).map(o => o[1]))]; }
+    pintarCorpo(Q, gente); msg(`${gente} pessoas comparadas em ${num((performance.now() - t0) / 1000)} s.`);
+  } catch (e) { console.error(e); msg('A busca parou: ' + e.message); }
+  travar(false);
+}
+function esqueleto(x, c, cor, l) {
+  const p = ids => ids.reduce((s, i) => [s[0] + c.p2[i].x / ids.length, s[1] + c.p2[i].y / ids.length], [0, 0]); x.lineCap = 'round';
+  for (const [k, larg] of [['#000', l * 1.9], [cor, l]]) { x.strokeStyle = k; x.lineWidth = larg; for (const [a, b] of C.OSSOS) if (a.concat(b).every(i => c.vis[i] >= 0.5)) { x.beginPath(); x.moveTo(...p(a)); x.lineTo(...p(b)); x.stroke(); } }
+}
+function desenharCorpo(x, a) {
+  x.drawImage(a.quadro.c, 0, 0); const l = Math.max(1.5, (a.b.caixa[3] - a.b.caixa[1]) / 90); esqueleto(x, a.b, '#f7f3ec', l);
+  const s = C.sobrepor(alvoCorpo, a.b, a.espelhado); if (s) esqueleto(x, s, '#ff4a3d', l);
+}
+function abrirCorpo(a, rolar) {
+  atual = null; $('grande').hidden = false; $('ctrl').hidden = true; document.querySelectorAll('.item').forEach(i => i.classList.toggle('on', i.a === a));
+  $('tit').textContent = a.nivel === 2 ? 'Mesma pose e corpo parecido' : 'Parecido no geral'; $('sub').replaceChildren(a.q.midia.web ? liga(a.q.midia.pagina, lugar(a)) : lugar(a), ' · Vermelho: seu frame. Branco: a pessoa encontrada.');
+  const { w, h } = a.q, k = a.b.caixa, f = 0.25 * Math.max(k[2] - k[0], k[3] - k[1]) + 10, x0 = Math.max(0, k[0] - f), y0 = Math.max(0, k[1] - f), x1 = Math.min(w, k[2] + f), y1 = Math.min(h, k[3] + f), e = Math.min(6, 1100 / Math.max(x1 - x0, y1 - y0)), c = $('cg'), x = c.getContext('2d');
+  c.width = (x1 - x0) * e; c.height = (y1 - y0) * e; x.setTransform(e, 0, 0, e, -x0 * e, -y0 * e); desenharCorpo(x, a); x.setTransform(1, 0, 0, 1, 0, 0);
+  const pior = a.partes.slice().sort((m, n) => Math.abs(n[1]) - Math.abs(m[1]))[0];
+  $('nums').replaceChildren(...[['Diferença da pose', num(a.pose, 0) + '°'], ['Diferença das proporções', a.corpo == null ? 'Sem medida' : num(a.corpo * 100, 0) + '%'], ['Onde mais difere', pior ? `${pior[0]} ${pior[1] > 0 ? '+' : ''}${num(pior[1] * 100, 0)}%` : 'Sem medida'], ['Partes comparadas', `${a.ossos} de 12`], ['Vista de', a.vista === 'mesma' ? 'Mesmo ângulo' : 'Outro ângulo'], ['Espelhada', a.espelhado ? 'Sim' : 'Não']].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+  if (rolar) $('grande').scrollIntoView({ block: 'start' });
+}
+function pintarCorpo(alvo, gente) {
+  const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
+  const cartao = a => {
+    const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
+    const med = { tipo: 'corpo', nivel: a.nivel, pose: r(a.pose), corpo: r(a.corpo), giro: a.giro, vista: a.vista, ossos: a.ossos, espelho: a.espelhado, partes: a.partes.map(p => [p[0], r(p[1])]), peso: $('peso').value / 100, web: !!a.q.midia.web, video: a.q.midia.video };
+    const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Pose ${num(a.pose, 0)}° · corpo ${a.corpo == null ? 'sem medida' : num(a.corpo * 100, 0) + '%'}` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
+      el('div', { className: 'acoes' }, ...avaliar({ chave: run + '-' + a.q.midia.n, ...med }, [['Certo', 'certo'], ['Pose diferente', 'pose'], ['Corpo diferente', 'corpo']]))); i.a = a; return i;
+  };
+  for (const [n, t, d] of [[2, 'Mesma pose e corpo parecido', 'Membros nos mesmos ângulos e medidas relativas próximas.'], [1, 'Parecido no geral', 'A pose ou as proporções têm diferença visível.']]) { const l = achados.filter(a => a.nivel === n); if (l.length) S.append(el('h2', { textContent: t }), el('p', { className: 'f', textContent: d }), el('div', { className: 'lista' }, ...l.map(cartao))); }
+  if (achados.length) abrirCorpo(achados[0]); else S.append(el('h2', { textContent: 'Ninguém nessa pose' }), el('p', { textContent: gente ? `Comparei ${gente} pessoas e nenhuma ficou perto.` : 'Não achei pessoas nessas imagens.' }));
+  $('res').scrollIntoView({ block: 'start' });
+}
+
+// ---------- internet (só quando a página vem do servidor.js) ----------
+const estado = fetch('api/estado').then(r => r.ok ? r.json() : null).then(e => e?.web ? e : null).catch(() => null);
+function recorteCheio(m = 1600) { // o índice recebe o frame em boa resolução, não os 640 px do motor
+  const [a, b, c, d] = corte || [0, 0, 1, 1], w = fonte.width * c, h = fonte.height * d, k = Math.min(1, m / Math.max(w, h)), o = el('canvas', { width: Math.max(8, w * k), height: Math.max(8, h * k) });
+  const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(fonte, fonte.width * a, fonte.height * b, w, h, 0, 0, o.width, o.height); return o;
+}
+async function ateMeioMega(c) { // limite de envio do índice: 500 KB
+  for (let q = 0.92; ; q -= 0.12) { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (b.size < 480e3) return b; if (q < 0.5) { c = recorteCheio(1000); q = 0.95; } }
+}
+const F = criarFontes(), POR_VIDEO = 12, MAX_VIDEOS = 6;
+// Devolve false só quando nenhuma fonte pôde ser alcançada
+async function procurarAberto(q) {
+  travar(true); $('res').hidden = $('paginas').hidden = true; msg('Procurando nos acervos abertos…');
+  const r = await F.procurar(q); if (r.falhas.length === r.total) { travar(false); return false; }
+  const ja = new Set(quadros.map(x => x.midia.url)), novos = r.itens.filter(i => !ja.has(i.url)), total = novos.length, vids = novos.filter(i => i.video).slice(0, MAX_VIDEOS), fila = novos.slice(); let k = 0, ok = 0;
+  if (!quadros.length) $('folha').textContent = '';
+  const pegar = async u => { const b = await fetch(u, { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' }); if (!b.ok) throw 0; return abrirImg(await b.blob()); };
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let i; (i = fila.shift());) {
+      try {
+        const g = await pegar(i.url).catch(e => { if (i.reserva) return pegar(i.reserva); throw e; }); if (Math.min(g.naturalWidth, g.naturalHeight) < 60) throw 0;
+        i.midia = { n: midias++, nome: i.titulo || new URL(i.pagina).hostname, url: i.url, pagina: i.pagina, web: true, video: false };
+        await guardar(g, g.naturalWidth, g.naturalHeight, i.midia, null); ok++;
+      } catch (e) {}
+      $('prog').value = 0.7 * ++k / total; msg(`Baixando candidatos: ${k} de ${total}`);
+    }
+  }));
+  for (const [n, i] of vids.entries()) { // nos vídeos abertos dá para olhar por dentro, não só a capa
+    msg(`Lendo vídeo ${n + 1} de ${vids.length}`); const v = el('video', { crossOrigin: 'anonymous', muted: true, playsInline: true, preload: 'auto' });
+    try {
+      const p = evento(v, 'loadeddata', 15000); v.src = i.video; v.load(); await p; const d = isFinite(v.duration) ? v.duration : 0; if (!d) throw 0;
+      i.midia ??= { n: midias++, nome: i.titulo, url: i.url, pagina: i.pagina, web: true, video: false };
+      for (let j = 0; j < POR_VIDEO; j++) { await ir(v, d * (j + 0.5) / POR_VIDEO); await guardar(v, v.videoWidth, v.videoHeight, i.midia, v.currentTime); ok++; }
+    } catch (e) {} finally { v.removeAttribute('src'); v.load(); }
+    $('prog').value = 0.7 + 0.3 * (n + 1) / vids.length;
+  }
+  $('limpar').hidden = !quadros.length; travar(false);
+  if (!ok) { msg('Não veio nenhuma imagem sobre esse assunto. Tente palavras mais simples, em inglês.'); return true; }
+  await (modo === 'corpo' ? procurarCorpo() : procurar());
+  msg(`${$('msg').textContent} Vieram ${ok} imagens da internet.` + (r.falhas.length ? ` Sem resposta: ${r.falhas.join(', ')}.` : '')); return true;
+}
+const seguro = u => { try { return /^https?:$/.test(new URL(u).protocol) ? u : null; } catch (e) { return null; } };
+const liga = (u, t) => el('a', { href: seguro(u) || '#', target: '_blank', rel: 'noopener noreferrer', textContent: t });
+$('web').onclick = async () => {
+  const st = await estado, c = recorteCheio();
+  if (!st?.chave) {
+    const q = $('dica').value.trim(); if (!q) { $('dica').focus(); return msg('Escreva o assunto da cena. Os acervos abertos procuram por texto, e o motor compara as imagens com o seu frame.'); }
+    if (await procurarAberto(q)) return;
+    $('salvar').replaceChildren(el('img', { src: c.toDataURL('image/jpeg', 0.92), alt: 'Seu frame, pronto para salvar' })); $('fora').hidden = false; return $('fora').scrollIntoView({ block: 'start' }); }
+  travar(true); $('res').hidden = true; msg('Consultando o índice da internet…');
+  let ok = 0, w;
+  try {
+    const r = await fetch(`api/web?modo=${modo}&dica=` + encodeURIComponent($('dica').value), { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: await ateMeioMega(c) });
+    w = await r.json(); if (!r.ok) throw new Error(w.erro);
+    const ja = new Set(quadros.map(q => q.midia.url)), fila = w.imagens.filter(i => !ja.has(i.url)), total = fila.length; let k = 0;
+    if (!quadros.length) $('folha').textContent = '';
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let i; (i = fila.shift());) {
+        try {
+          const b = await fetch('api/img?u=' + encodeURIComponent(i.url)); if (!b.ok) throw 0;
+          const g = await abrirImg(await b.blob()); if (Math.min(g.naturalWidth, g.naturalHeight) < 60) throw 0;
+          await guardar(g, g.naturalWidth, g.naturalHeight, { n: midias++, nome: i.titulo || new URL(i.url).hostname, url: i.url, pagina: i.pagina || i.url, web: true, video: false }, null); ok++;
+        } catch (e) {}
+        $('prog').value = ++k / total; msg(`Baixando candidatos: ${k} de ${total}`);
+      }
+    }));
+    $('limpar').hidden = !quadros.length;
+  } catch (e) { travar(false); return msg(e.message); }
+  $('pag').replaceChildren(...w.paginas.slice(0, 60).map(p => el('li', {}, liga(p.url, p.titulo || p.url), el('span', { className: 'f', textContent: ` ${new URL(p.url).hostname}${p.video ? ', vídeo' : ''}` }))));
+  if (quadros.length) await (modo === 'corpo' ? procurarCorpo() : procurar()); else { travar(false); $('secs').textContent = ''; $('grande').hidden = true; $('res').hidden = false; msg('O índice não devolveu nenhuma imagem que desse para baixar.'); }
+  $('paginas').hidden = !w.paginas.length;
+  if (w.avisos?.length) msg($('msg').textContent + ' Sem resposta de ' + w.avisos.join('; '));
+};
+
+// ---------- resultados ----------
+const cantos = (H, w, h) => [[0, 0], [w, 0], [w, h], [0, h]].map(p => M.proj(H, p[0] - 0.5, p[1] - 0.5));
+function contorno(x, H, w, h, l) { x.beginPath(); cantos(H, w, h).forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] + 0.5, p[1] + 0.5)); x.closePath(); x.strokeStyle = '#000'; x.lineWidth = l * 1.8; x.stroke(); x.strokeStyle = '#ff4a3d'; x.lineWidth = l; x.stroke(); }
+function encaixar(a, alvo) { // leva o frame buscado para dentro do quadro achado
+  const { w, h } = a.quadro, I = M.inv3(a.H), s = alvo.c.getContext('2d').getImageData(0, 0, alvo.w, alvo.h).data, o = new ImageData(w, h), d = o.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [u, v, z] = M.proj(I, x, y); if (z <= 0 || !(u >= 0 && v >= 0 && u < alvo.w - 1 && v < alvo.h - 1)) continue;
+    const i = v | 0, j = u | 0, fy = v - i, fx = u - j, k = (i * alvo.w + j) * 4, r = alvo.w * 4, t = (y * w + x) * 4;
+    for (let c = 0; c < 3; c++) d[t + c] = (s[k + c] * (1 - fx) + s[k + 4 + c] * fx) * (1 - fy) + (s[k + r + c] * (1 - fx) + s[k + r + 4 + c] * fx) * fy;
+    d[t + 3] = 255;
+  }
+  const c = el('canvas', { width: w, height: h }); c.getContext('2d').putImageData(o, 0, 0); return c;
+}
+function desenhar() {
+  const a = atual; if (!a) return; const c = $('cg'), f = a.quadro, e = 2; c.width = f.w * e; c.height = f.h * e;
+  const x = c.getContext('2d'), dif = $('dif').getAttribute('aria-pressed') === 'true'; x.scale(e, e); x.drawImage(f.c, 0, 0);
+  a.enc ??= encaixar(a, a.alvo);
+  if (dif) { x.globalCompositeOperation = 'difference'; x.drawImage(a.enc, 0, 0); x.globalCompositeOperation = 'source-over'; }
+  else { x.globalAlpha = $('alfa').value / 100; x.drawImage(a.enc, 0, 0); x.globalAlpha = 1; }
+  if ($('pts').getAttribute('aria-pressed') === 'true') { x.fillStyle = '#fff'; for (const p of a.pontos) { x.beginPath(); x.arc(p[2] + .5, p[3] + .5, 1.8, 0, 7); x.fill(); } }
+  contorno(x, a.H, a.alvo.w, a.alvo.h, 2);
+}
+$('alfa').oninput = desenhar;
+for (const b of ['dif', 'pts']) $(b).onclick = () => { $(b).setAttribute('aria-pressed', $(b).getAttribute('aria-pressed') !== 'true'); desenhar(); };
+const lugar = a => a.t == null ? a.q.midia.nome : `${a.q.midia.nome}, em ${relogio(a.t)}`;
+function abrir(a, rolar) {
+  atual = a; $('grande').hidden = $('ctrl').hidden = false; document.querySelectorAll('.item').forEach(i => i.classList.toggle('on', i.a === a));
+  $('tit').textContent = a.mesma ? 'Mesma imagem' : 'Tem algo em comum'; $('sub').replaceChildren(a.q.midia.web ? liga(a.q.midia.pagina, lugar(a)) : lugar(a));
+  const c = M.proj(a.H, a.alvo.w / 2, a.alvo.h / 2), d = M.proj(a.H, a.alvo.w / 2 + 1, a.alvo.h / 2), s = a.espelhado ? -1 : 1, gx = (d[0] - c[0]) * s, gy = (d[1] - c[1]) * s;
+  $('nums').replaceChildren(...[
+    ['Pontos confirmados', a.inliers], ['Semelhança dos pixels', num(Math.max(0, a.ncc) * 100, 1) + '%'], ['Erro médio dos pontos', num(a.rms, 2) + ' px'],
+    ['Giro', num(Math.atan2(gy, gx) * 180 / Math.PI) + '°'], ['Escala', num(Math.hypot(gx, gy), 2) + '×'], ['Espelhada', a.espelhado ? 'Sim' : 'Não'],
+  ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+  desenhar(); if (rolar) $('grande').scrollIntoView({ block: 'start' });
+}
+function avaliar(medida, bs) {
+  const chave = medida.chave; return bs.map(([t, v]) => {
+    const b = el('button', { textContent: t }); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { notas = notas.filter(n => n.chave !== chave); notas.push({ ...medida, voto: v }); b.parentNode.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b)); salvar(); };
+    return b;
+  });
+}
+function pintar(alvo, par) {
+  const S = $('secs'), run = Date.now().toString(36); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true; atual = null; $('alfa').value = 0;
+  const cartao = (q, quadro, a, sim) => {
+    const c = el('canvas', { width: q.w, height: q.h }), x = c.getContext('2d');
+    if (quadro) x.drawImage(quadro.c, 0, 0); else abrirImg(q.blob).then(i => x.drawImage(i, 0, 0));
+    if (a) contorno(x, a.H, alvo.w, alvo.h, 5);
+    const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + q.midia.nome); if (a) b.onclick = () => abrir(a, true); else b.disabled = true, b.style.opacity = 1;
+    const r = v => +(+v).toFixed(3), med = a ? { tipo: a.mesma ? 'mesma' : 'comum', web: !!q.midia.web, pontos: a.inliers, pares: a.pares, nfa: r(a.nfa), rms: r(a.rms), ncc: r(a.ncc), cobertura: r(a.cobertura), incerteza: r(a.incerteza ?? -1), espelho: a.espelhado, video: q.midia.video, H: a.H.map(v => +v.toPrecision(4)) } : { tipo: 'parecida', aparencia: r(sim), video: q.midia.video };
+    const extra = a?.outros.length ? `Também em ${a.outros.slice().sort((m, n) => m - n).slice(0, 5).map(relogio).join(' · ')}${a.outros.length > 5 ? ` e mais ${a.outros.length - 5}` : ''}` : '';
+    const i = el('article', { className: 'item' }, b, el('span', {}, q.midia.web ? liga(q.midia.pagina, q.midia.nome) : a ? lugar(a) : q.midia.nome + (q.t == null ? '' : `, em ${relogio(q.t)}`)), ...(extra ? [el('span', { className: 'f', textContent: extra })] : []),
+      el('div', { className: 'acoes' }, ...avaliar({ chave: run + '-' + q.midia.n, qw: alvo.w, qh: alvo.h, ...med }, a ? [['Certo', 'certo'], ['Contorno torto', 'torto'], ['Errado', 'errado']] : [['Parecida', 'certo'], ['Nada a ver', 'errado']])));
+    i.a = a; return i;
+  };
+  const secao = (t, d, itens) => { if (itens.length) S.append(el('h2', { textContent: t }), el('p', { className: 'f', textContent: d }), el('div', { className: 'lista' }, ...itens)); };
+  for (const a of achados) a.alvo = alvo;
+  secao('Mesma imagem', 'Pontos e pixels batem com o seu frame.', achados.filter(a => a.mesma).map(a => cartao(a.q, a.quadro, a)));
+  secao('Algo em comum', 'A geometria confirma um objeto, desenho ou cenário igual, mas o resto da imagem é diferente.', achados.filter(a => !a.mesma).map(a => cartao(a.q, a.quadro, a)));
+  secao('Só parecidas', 'Cores e composição lembram o seu frame. A geometria não confirmou nada.', par.map(([s, q]) => cartao(q, null, null, s)));
+  if (!achados.length) S.prepend(el('h2', { textContent: 'Nenhuma cena confirmada' }), el('p', { textContent: 'O frame não aparece nesses arquivos, ou tem poucos detalhes para confirmar. Tente marcar só a parte mais nítida.' }));
+  else abrir(achados[0]);
+  $('res').scrollIntoView({ block: 'start' });
+}
+$('copiar').onclick = async () => {
+  const t = 'RELATÓRIO BUSCA REVERSA v2\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, notas: notas.map(({ chave, ...n }) => n) });
+  $('rel').value = t;
+  try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
+};
+salvar();
+}
+</script>
+</body>
+</html>
