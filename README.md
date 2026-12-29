@@ -12,4 +12,4 @@ A comparação de corpo mede semelhança. Ela não identifica pessoas.
 - `motor.js`: geometria da cena
 - `corpo/corpo.js`: pose e proporções
 - `fontes.js`: acervos abertos
-- `corpo/visao.mjs`, `corpo/vision_wasm_internal.*`, `corpo/pose.bin`: MediaPipe, do Google, licença Apache 2.0 (`corpo/LICENCA-MEDIAPIPE.txt`)
+- `corpo/visao.mjs`, `corpo/vision_wasm_internal.*`, `corpo/pose.bin`, `corpo/visual.bin`: MediaPipe, do Google, licença Apache 2.0 (`corpo/LICENCA-MEDIAPIPE.txt`)
