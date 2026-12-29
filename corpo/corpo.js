@@ -1,7 +1,7 @@
 // Compara dois corpos: pose (ângulo dos membros) e proporções (medidas relativas). Não identifica pessoas.
 // Entrada: 33 pontos 2D em pixels, 33 pontos 3D em metros (x direita, y para baixo, z para longe) e larguras da silhueta.
 function criarCorpo() {
-  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.08, corpoOk: 0.15, piorBom: 0.15, piorOk: 0.28, minNiveis: 5 };
+  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.065, corpoOk: 0.1, piorBom: 0.1, piorOk: 0.18, minNiveis: 5 };
   const PAR = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9]; for (let i = 11; i < 33; i += 2) PAR.push(i + 1, i);
   // [de, até]; cada ponta pode ser a média de dois pontos
   const OSSOS = [[[11], [13]], [[13], [15]], [[12], [14]], [[14], [16]], [[23], [25]], [[25], [27]], [[24], [26]], [[26], [28]], [[23, 24], [11, 12]], [[11], [12]], [[23], [24]], [[11, 12], [7, 8]]];
