@@ -58,6 +58,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <header><h1>Busca reversa por frame</h1>
 <p class="f">Encontra pessoas com o corpo parecido com o do seu frame, na internet ou nos seus arquivos. Também encontra onde o próprio frame aparece, mesmo cortado ou girado.</p></header>
 <main>
+<div id="nova" class="painel" hidden style="margin-bottom:16px"><p id="novaT"></p><button class="vai" id="novaB">Atualizar agora</button></div>
 <div class="duas">
 <section class="painel" id="pBusca"><h2>O que procurar</h2>
 <div class="visor"><p class="f" id="vazioQ">Escolha uma foto, ou um vídeo para pausar no frame certo. Também dá para colar uma imagem.</p><video id="vq" muted playsinline hidden></video><canvas id="cq" hidden></canvas></div>
@@ -95,7 +96,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 22</p>
+<p class="f" id="versao">Versão 23</p>
 </main>
 <script src="motor.js?v=13"></script>
 <script src="corpo/corpo.js?v=17"></script>
@@ -363,6 +364,11 @@ function mostrarMedidas() {
 $('auto').onclick = () => { if (!ocupado && Q?.corpo) { delete Q.corpo.man; mostrarMedidas(); } };
 $('refaz').onclick = $('refazG').onclick = () => { if (!ocupado) procurarCorpo(); };
 const PORQUE = { linhas: 'não deu para medir as três linhas', braço: 'braço ou manga na frente ou colado ao tronco', borda: 'um lado do tronco não aparece', perna: 'sentado, agachado ou de pernas abertas', lado: 'corpo de lado', degrau: 'contorno irregular, roupa ou objeto atrapalhando' };
+// O celular costuma guardar a página antiga: compara com a que está no ar
+async function verVersao() {
+  try { const r = await fetch(location.pathname + '?agora=' + Date.now(), { cache: 'no-store' }), n = +(await r.text()).match(/id="versao">Versão (\d+)/)?.[1], eu = +$('versao').textContent.match(/\d+/)[0]; if (n > eu) { $('novaT').textContent = `Você está na versão ${eu} e já existe a ${n}. Suas notas continuam guardadas.`; $('novaB').onclick = () => { location.href = location.pathname + '?v=' + n; }; $('nova').hidden = false; } } catch (e) {}
+}
+verVersao(); document.addEventListener('visibilitychange', () => { if (!document.hidden) verVersao(); });
 function avisar() {
   const c = Q?.corpo, r = c ? C.problemas(c) : []; $('aviso').hidden = !r.length;
   $('aviso').textContent = r.length ? `Neste frame a medida automática pode sair errada (${r.map(k => PORQUE[k]).join('; ')}). Posicione as três linhas à mão acima, ou use um frame com o tronco livre.` : '';
@@ -608,6 +614,10 @@ async function umaLeva(q, leva) {
 const seguro = u => { try { return /^https?:$/.test(new URL(u).protocol) ? u : null; } catch (e) { return null; } };
 const liga = (u, t) => el('a', { href: seguro(u) || '#', target: '_blank', rel: 'noopener noreferrer', textContent: t });
 $('web').onclick = async () => {
+  // Linhas erradas no frame levam a busca inteira para o corpo errado: pede a conferência uma vez
+  if (modo === 'corpo' && Q && !Q.conferido) {
+    if (!Q.corpo) await medirJa(); const c = Q?.corpo; if (c && !Object.keys(c.man || {}).length && C.problemas(c).length) { Q.conferido = true; $('medidas').scrollIntoView({ block: 'start' }); return msg('Confira as linhas da sua foto: a medida automática parece errada. Arraste as três e toque em "Procurar na internet" de novo.'); }
+  }
   const st = await estado, c = recorteCheio();
   if (!st?.chave) {
     const q = $('dica').value.trim(); if (!q && modo !== 'corpo') { $('dica').focus(); return msg('Escreva o assunto da cena. Os acervos abertos procuram por texto, e o motor compara as imagens com o seu frame.'); }
@@ -703,7 +713,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v22\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v23\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
