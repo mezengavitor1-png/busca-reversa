@@ -30,24 +30,32 @@ function criarCorpo() {
     }
     return e2 <= e3 * 1.25 ? { erro: e2, giro, vista: 'mesma', ossos: us.length } : { erro: e3 * 1.25, giro, vista: 'outra', ossos: us.length };
   }
-  function proporcoes(a, b, giro) {
+  // Para que lado o tronco aponta (graus). Frente e costas têm a mesma largura, por isso módulo 180.
+  function lado(c) { const p = c.p3, x = p[11].x - p[12].x + p[23].x - p[24].x, z = p[11].z - p[12].z + p[23].z - p[24].z; return Math.atan2(z, x) * 180 / Math.PI; }
+  function proporcoes(a, b) {
     const A = ossos(a.p3, a.vis), B = ossos(b.p3, b.vis), par = [];
     for (const [n, ids] of Object.entries(MEDIDAS)) { const ok = ids.filter(i => A[i].ok && B[i].ok); if (ok.length) par.push([n, ok.reduce((s, i) => s + A[i].l3, 0), ok.reduce((s, i) => s + B[i].l3, 0)]); }
-    if (par.length < 4) return null;
+    if (par.length < 3) return null;
     const m = k => par.reduce((s, p) => s + Math.log(p[k]), 0) / par.length, ma = m(1), mb = m(2);
     const d = par.map(([n, x, y]) => [n, (Math.log(y) - mb) - (Math.log(x) - ma), 1]);
     // largura da silhueta só é comparável quando os dois corpos estão de frente para o mesmo lado
-    if (Math.abs(giro) <= 30) a.larg?.forEach((x, i) => { const y = b.larg?.[i]; if (x && y) d.push([NIVEIS[i], Math.log(y / x), 1.5]); });
-    return { erro: Math.sqrt(d.reduce((s, x) => s + x[2] * x[1] ** 2, 0) / d.reduce((s, x) => s + x[2], 0)), partes: d.map(([n, v]) => [n, Math.exp(v) - 1]) };
+    const dif = ((lado(a) - lado(b)) % 180 + 270) % 180 - 90;
+    if (Math.abs(dif) <= 30) a.larg?.forEach((x, i) => { const y = b.larg?.[i]; if (x && y) d.push([NIVEIS[i], Math.log(y / x), 1.5]); });
+    // poucas medidas = menos certeza: aumenta o erro em vez de fingir precisão
+    const folga = d.length < 6 ? 1 + (6 - d.length) * 0.15 : 1;
+    return { erro: folga * Math.sqrt(d.reduce((s, x) => s + x[2] * x[1] ** 2, 0) / d.reduce((s, x) => s + x[2], 0)), partes: d.map(([n, v]) => [n, Math.exp(v) - 1]) };
   }
   function comparar(a, b, peso = 0.5) {
+    const foco = peso > 0.6 ? 'corpo' : peso < 0.4 ? 'pose' : 'ambos';
     let melhor = null;
     for (const esp of [false, true]) {
       const q = esp ? espelhar(a) : a, p = pose(q, b); if (!p) continue;
-      const c = proporcoes(q, b, p.giro), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.3) ** 2)) : 0.4, nota = sp ** (1 - peso) * sc ** peso;
+      const c = proporcoes(q, b), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.3) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
       if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
     }
-    if (melhor) { const m = melhor, A = AJUSTE; m.nivel = m.corpo != null && m.pose <= A.poseBoa && m.corpo <= A.corpoBom ? 2 : m.pose <= A.poseOk && (m.corpo == null || m.corpo <= A.corpoOk) ? 1 : 0; }
+    if (melhor) { const m = melhor, A = AJUSTE; // só cobra aquilo que a pessoa pediu para comparar
+      const P = foco === 'corpo' ? 2 : m.pose <= A.poseBoa ? 2 : m.pose <= A.poseOk ? 1 : 0, K = foco === 'pose' ? 2 : m.corpo == null ? (foco === 'corpo' ? 0 : 1) : m.corpo <= A.corpoBom ? 2 : m.corpo <= A.corpoOk ? 1 : 0;
+      m.nivel = Math.min(P, K); m.foco = foco; }
     return melhor;
   }
   // Larguras da silhueta em 3 alturas do tronco, divididas pelo comprimento do tronco
