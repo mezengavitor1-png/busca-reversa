@@ -73,8 +73,8 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 </section>
 </div>
 <fieldset style="border:0;padding:0;margin:16px 0 0"><legend style="padding:0 0 6px">O que procurar?</legend><div class="acoes"><button id="mCorpo" aria-pressed="true">Corpo parecido</button><button id="mCena" aria-pressed="false">A mesma cena</button></div></fieldset>
-<label for="dica" style="display:block;margin-top:16px">Assunto, em inglês (para corpo parecido, pode deixar vazio)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
-<details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0">Fontes de fotos</summary><p class="f">Sem conta: Openverse, Wikimedia Commons, Dailymotion e Internet Archive. Com uma chave gratuita do <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">Pexels</a>, entra também um banco grande de fotos de gente de corpo inteiro. A chave fica só neste aparelho.</p><label for="pexels">Chave do Pexels (opcional)</label><input type="password" id="pexels" autocomplete="off"><div class="acoes" style="margin-top:8px"><button id="esquecer">Esquecer fotos já vistas</button></div></details>
+<label style="display:block;margin-top:16px">Procurar corpos em <select id="onde"><option value="br">Fotos do Brasil primeiro</option><option value="tudo">Qualquer lugar</option></select></label><label for="dica" style="display:block;margin-top:16px">Assunto, em português ou inglês (para corpo parecido, pode deixar vazio)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
+<details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0">Fontes de fotos</summary><p class="f">Sem conta: Flickr, Openverse, Wikimedia Commons, Dailymotion e Internet Archive. Com uma chave gratuita do <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">Pexels</a>, entra também um banco grande de fotos de gente de corpo inteiro. A chave fica só neste aparelho.</p><label for="pexels">Chave do Pexels (opcional)</label><input type="password" id="pexels" autocomplete="off"><div class="acoes" style="margin-top:8px"><button id="esquecer">Esquecer fotos já vistas</button></div></details>
 <div class="acoes" style="margin-top:12px"><button id="conf" disabled>Conferir medidas</button><button class="vai" id="web" disabled>Procurar na internet</button><button id="vai" disabled>Procurar nos arquivos</button><button id="parar" hidden>Parar</button><span id="msg" role="status" class="f"></span></div>
 <section class="painel" id="fora" style="margin-top:16px" hidden><h2>Procurar na internet</h2>
 <p>Os acervos abertos não responderam. Confira a conexão e tente de novo. Se preferir, salve o frame abaixo (toque e segure, ou botão direito) e envie em um destes buscadores:</p>
@@ -95,11 +95,11 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 19</p>
+<p class="f" id="versao">Versão 20</p>
 </main>
 <script src="motor.js?v=13"></script>
 <script src="corpo/corpo.js?v=17"></script>
-<script src="fontes.js?v=17"></script>
+<script src="fontes.js?v=20"></script>
 <script>
 {
 const $ = i => document.getElementById(i), LADO = 640, M = criarMotor();
@@ -482,7 +482,7 @@ function pintarCorpo(alvo, gente) {
   const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
   const cartao = a => {
     const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
-    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, proj: a.projV == null ? null : +a.projV.toFixed(4), prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
+    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, fonte: a.q.midia.fonte, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, proj: a.projV == null ? null : +a.projV.toFixed(4), prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
     const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Diferença da proporção: ${num(a.corpo * 100, 0)}%` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
       el('span', { className: 'f', textContent: emPalavras(a) + (a.proj ? ` · Peito ${PROJ[a.proj]}` + (a.projFora ? ', diferente do seu frame' : '') : '') }), a.prob.length ? el('span', { className: 'f', textContent: `Medida pouco confiável: ${a.prob.map(k => PORQUE[k]).join('; ')}.` }) : '',
       regua('Proporção', 'acertoCorpo', chave, med, a), linhasRuins(chave, med)); i.a = a; return i;
@@ -506,7 +506,7 @@ function recorteCheio(m = 1600) { // o índice recebe o frame em boa resolução
 async function ateMeioMega(c) { // limite de envio do índice: 500 KB
   for (let q = 0.92; ; q -= 0.12) { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (b.size < 480e3) return b; if (q < 0.5) { c = recorteCheio(1000); q = 0.95; } }
 }
-const F = criarFontes(undefined, undefined, () => $('pexels').value.trim()), POR_VIDEO = 12, MAX_VIDEOS = 6;
+const F = criarFontes(undefined, undefined, () => $('pexels').value.trim(), () => modo === 'corpo' && $('onde').value === 'br'), POR_VIDEO = 12, MAX_VIDEOS = 6;
 // Devolve false só quando nenhuma fonte pôde ser alcançada
 let leva = 0, assuntoAtual = '';
 // Lembra, só neste aparelho, que fotos já vieram e em que página parou cada assunto, para não repetir
@@ -522,7 +522,13 @@ const TEMAS = ['contemporary dancer', 'fitness model', 'fashion model runway', '
 // Corpos mais largos quase não aparecem nos temas acima
 const TEMAS_LARGO = ['plus size model', 'curvy woman full body', 'bodybuilder posing', 'belly dancer', 'plus size dancer', 'powerlifter', 'swimmer athlete standing', 'wrestler standing', 'curvy fitness', 'plus size fashion', 'weightlifter standing', 'shot put athlete', 'strongman competitor', 'plus size yoga', 'curvy model studio', 'rugby player standing', 'judo athlete', 'crossfit athlete'];
 const TEMAS_CURVA = ['fitness model', 'contemporary dancer', 'flamenco dancer', 'belly dancer', 'plus size model', 'curvy woman full body', 'beach volleyball player', 'figure competition athlete', 'samba dancer', 'curvy model studio', 'aerobics instructor', 'woman full body portrait'];
-const temasDoCorpo = () => { // escolhe pela forma medida (ou corrigida) no frame; todos os grupos entram, muda quem vem primeiro
+const TEMAS_BR = ['passista de samba', 'musa fitness', 'rainha de bateria', 'dançarina brasileira', 'modelo brasileira', 'sambista carnaval', 'samba no pé', 'brazilian samba dancer', 'brazilian fitness model', 'dança de salão', 'zouk brasileiro', 'forró dança', 'fisiculturismo brasileiro', 'vôlei de praia', 'professora de zumba', 'bailarina brasileira', 'rio carnival dancer', 'modelo plus size brasileira', 'personal trainer brasileira', 'brazil fashion week'];
+const MENOR = /\b(child\w*|kids?|teen\w*|toddler|baby|school|youth|minor|infantil|infantis|juvenil|mirim|bebê|crian[çc]a\w*|menin[ao]s?|adolesc\w*)(?![\wÀ-ú])/i; // só adultos nas comparações de corpo
+$('onde').value = lerMem('br-onde', 'br'); $('onde').onchange = e => gravarMem('br-onde', e.target.value);
+const temasDoCorpo = () => {
+  const l = temasPelaForma(); if ($('onde').value !== 'br') return l; const br = misturar(TEMAS_BR), r = []; while (br.length) r.push(...br.splice(0, 3), l.shift()); return r.concat(l).filter(Boolean); // três do Brasil para cada um de fora
+};
+const temasPelaForma = () => { // escolhe pela forma medida (ou corrigida) no frame; todos os grupos entram, muda quem vem primeiro
   const c = Q?.corpo, L = c ? C.linhas(c) : {}, curva = L.cintura && L.quadris && L.cintura.v / L.quadris.v < 0.74, largo = L.cintura && L.quadris && (L.cintura.v + L.quadris.v) / 2 > 0.72;
   const g = largo ? [TEMAS_LARGO, TEMAS] : [TEMAS, TEMAS_LARGO]; return [...new Set((curva ? [TEMAS_CURVA, ...g] : g).flatMap(l => misturar(l)))];
 };
@@ -548,14 +554,14 @@ async function procurarAberto(q, continuar) {
 async function umaLeva(q, leva) {
   travar(true); $('res').hidden = $('paginas').hidden = true; msg('Procurando nos acervos abertos…');
   const r = await F.procurar(q, leva); if (r.falhas.length === r.total) { travar(false); return null; }
-  const ja = new Set(quadros.map(x => x.midia.url)), novos = r.itens.filter(i => !ja.has(i.url) && !(modo === 'corpo' && vistas.has(marca(i.url)))), total = novos.length, vids = novos.filter(i => i.video).slice(0, MAX_VIDEOS), fila = novos.slice(); let k = 0, ok = 0;
+  const ja = new Set(quadros.map(x => x.midia.url)), novos = r.itens.filter(i => !(modo === 'corpo' && MENOR.test(i.titulo)) && !ja.has(i.url) && !(modo === 'corpo' && vistas.has(marca(i.url)))), total = novos.length, vids = novos.filter(i => i.video).slice(0, MAX_VIDEOS), fila = novos.slice(); let k = 0, ok = 0;
   if (!quadros.length) $('folha').textContent = '';
   const pegar = async u => { const b = await fetch(u, { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' }); if (!b.ok) throw 0; return abrirImg(await b.blob()); };
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let i; !parar && (i = fila.shift());) {
       try {
         const g = await pegar(i.url).catch(e => { if (i.reserva) return pegar(i.reserva); throw e; }); if (Math.min(g.naturalWidth, g.naturalHeight) < 60) throw 0;
-        i.midia = { n: midias++, nome: i.titulo || new URL(i.pagina).hostname, url: i.url, pagina: i.pagina, web: true, video: false, tema: q };
+        i.midia = { n: midias++, nome: i.titulo || new URL(i.pagina).hostname, url: i.url, pagina: i.pagina, web: true, video: false, tema: q, fonte: i.fonte };
         await guardar(g, g.naturalWidth, g.naturalHeight, i.midia, null); ok++; if (modo === 'corpo') vistas.add(marca(i.url));
       } catch (e) {}
       $('prog').value = 0.7 * ++k / total; msg(`Baixando candidatos: ${k} de ${total}`);
@@ -674,7 +680,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v19\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v20\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
