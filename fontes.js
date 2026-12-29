@@ -3,9 +3,10 @@
 function criarFontes(pedir = (...a) => fetch(...a), pausa = 15000) {
   const web = u => { try { return /^https:$/.test(new URL(u).protocol); } catch (e) { return false; } };
   const texto = s => String(s || '').replace(/<[^>]*>/g, '').replace(/^File:|\.\w{3,4}$/g, '').slice(0, 160);
+  const cheias = new Set(); // recusou duas vezes: nas próximas levas não espera de novo
   const json = async (u, p) => {
     const ir = () => pedir(u + '?' + new URLSearchParams(p), { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' });
-    let r = await ir(); if (r.status === 429) { await new Promise(k => setTimeout(k, pausa)); r = await ir(); } // pedidos demais: respeita, espera e tenta uma vez
+    let r = await ir(); if (r.status === 429 && !cheias.has(u)) { await new Promise(k => setTimeout(k, pausa)); r = await ir(); if (r.status === 429) cheias.add(u); } // pedidos demais: respeita, espera e tenta uma vez
     if (!r.ok) throw new Error('resposta ' + r.status); return r.json();
   };
   const commons = (busca, limite, leva) => json('https://commons.wikimedia.org/w/api.php', { action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: busca, gsrnamespace: 6, gsrlimit: limite, gsroffset: leva * limite, prop: 'videoinfo', viprop: 'url|mime|derivatives', viurlwidth: 640 })

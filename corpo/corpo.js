@@ -1,7 +1,7 @@
 // Compara dois corpos: pose (ângulo dos membros) e proporções (medidas relativas). Não identifica pessoas.
 // Entrada: 33 pontos 2D em pixels, 33 pontos 3D em metros (x direita, y para baixo, z para longe) e larguras da silhueta.
 function criarCorpo() {
-  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.065, corpoOk: 0.1, piorBom: 0.1, piorOk: 0.18, minNiveis: 5 };
+  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.065, corpoOk: 0.1, piorBom: 0.1, piorOk: 0.18, minNiveis: 5, focoMax: 0.12 };
   const PAR = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9]; for (let i = 11; i < 33; i += 2) PAR.push(i + 1, i);
   // [de, até]; cada ponta pode ser a média de dois pontos
   const OSSOS = [[[11], [13]], [[13], [15]], [[12], [14]], [[14], [16]], [[23], [25]], [[25], [27]], [[24], [26]], [[26], [28]], [[23, 24], [11, 12]], [[11], [12]], [[23], [24]], [[11, 12], [7, 8]]];
@@ -34,7 +34,7 @@ function criarCorpo() {
   }
   // Para que lado o tronco aponta (graus). Frente e costas têm a mesma largura, por isso módulo 180.
   function lado(c) { const p = c.p3, x = p[11].x - p[12].x + p[23].x - p[24].x, z = p[11].z - p[12].z + p[23].z - p[24].z; return Math.atan2(z, x) * 180 / Math.PI; }
-  function proporcoes(a, b) {
+  function proporcoes(a, b, foco) {
     const A = ossos(a.p3, a.vis), B = ossos(b.p3, b.vis), par = [];
     for (const [n, ids] of Object.entries(MEDIDAS)) { const ok = ids.filter(i => A[i].ok && B[i].ok); if (ok.length) par.push([n, ok.reduce((s, i) => s + A[i].l3, 0), ok.reduce((s, i) => s + B[i].l3, 0)]); }
     if (par.length < 3) return null;
@@ -48,27 +48,28 @@ function criarCorpo() {
     // largura = mais magro ou mais largo no todo; forma = curva do contorno (cintura em relação a peito e quadril)
     const largura = us.reduce((s, v) => s + v, 0) / us.length, forma = Math.sqrt(us.reduce((s, v) => s + (v - largura) ** 2, 0) / us.length); let pior = 0;
     for (const [n, [i, j]] of Object.entries(FAIXAS)) { const v = cm.slice(i, j).filter(x => x != null); if (!v.length) continue; const t = v.reduce((s, x) => s + x, 0) / v.length; partes.push([n, Math.exp(t) - 1]); if (n !== 'coxas') pior = Math.max(pior, Math.abs(t)); }
-    const inst = Math.max(a.inst || 0, b.inst || 0); // medida que muda sozinha não prova semelhança
-    return { inst, niveis: us.length, erro: Math.sqrt((0.5 * inst) ** 2 + 0.55 * (1.4 * forma) ** 2 + 0.3 * largura ** 2 + 0.15 * eOsso ** 2), silhueta: true, forma, largura, pior, partes };
+    const inst = b.inst || 0; // incerteza só da pessoa achada: a do frame buscado é igual para todos e não separa ninguém
+    const alvos = foco.map(n => partes.find(p => p[0] === n)).map(p => p ? Math.log(1 + p[1]) : null), falta = alvos.includes(null), extra = alvos.length ? alvos.reduce((s, t) => s + (t ?? 0.15) ** 2, 0) / alvos.length : 0; // dimensões escolhidas pela pessoa
+    return { inst, niveis: us.length, erro: Math.sqrt((0.5 * inst) ** 2 + 0.55 * (1.4 * forma) ** 2 + 0.3 * largura ** 2 + 0.15 * eOsso ** 2 + 0.6 * extra), focoOk: !falta && alvos.every(t => Math.abs(t) <= AJUSTE.focoMax), silhueta: true, forma, largura, pior, partes };
   }
-  function comparar(a, b, peso = 0.5) {
+  function comparar(a, b, peso = 0.5, dims = []) {
     const foco = peso > 0.6 ? 'corpo' : peso < 0.4 ? 'pose' : 'ambos';
     let melhor = null;
     for (const esp of [false, true]) {
       const q = esp ? espelhar(a) : a, p = pose(q, b); if (!p) continue;
-      const c = proporcoes(q, b), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.2) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc * (c.silhueta ? 1 : 0.5) : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
-      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, silhueta: !!c?.silhueta, pior: c?.pior ?? null, inst: c?.inst ?? null, niveis: c?.niveis ?? 0, forma: c?.forma ?? null, largura: c?.largura ?? null, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
+      const c = proporcoes(q, b, dims), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.2) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc * (c.silhueta ? 1 : 0.5) : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
+      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, focoOk: c?.focoOk !== false, silhueta: !!c?.silhueta, pior: c?.pior ?? null, inst: c?.inst ?? null, niveis: c?.niveis ?? 0, forma: c?.forma ?? null, largura: c?.largura ?? null, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
     }
     if (melhor) { const m = melhor, A = AJUSTE; // só cobra aquilo que a pessoa pediu para comparar
       const P = foco === 'corpo' ? 2 : m.pose <= A.poseBoa ? 2 : m.pose <= A.poseOk ? 1 : 0, K = foco === 'pose' ? 2 : m.corpo == null ? (foco === 'corpo' ? 0 : 1) : !m.silhueta ? (foco === 'corpo' ? 0 : 1) : m.corpo <= A.corpoBom && m.pior <= A.piorBom ? 2 : m.corpo <= A.corpoOk && m.pior <= A.piorOk ? 1 : 0;
-      m.nivel = Math.min(P, K); m.foco = foco; }
+      m.nivel = m.focoOk || foco === 'pose' ? Math.min(P, K) : 0; m.foco = foco; }
     return melhor;
   }
   // Junta duas medidas da mesma pessoa (normal e espelhada). 'inst' = quanto elas discordam entre si.
   function unir(a, b) {
-    if (!a.larg || !b.larg) return a.larg ? { ...a, inst: 0.1 } : { ...a, larg: b.larg, inst: 0.1 };
+    if (!a.larg || !b.larg) return a.larg ? { ...a, inst: 0.06 } : { ...a, larg: b.larg, inst: 0.06 };
     let s = 0, n = 0; const larg = a.larg.map((x, i) => { const y = b.larg[i]; if (x && y) { if (i < 11) { s += Math.log(x / y) ** 2; n++; } return Math.sqrt(x * y); } return x || y || null; });
-    return { ...a, larg, inst: n ? Math.sqrt(s / n) : 0.1 };
+    return { ...a, larg, inst: n ? Math.sqrt(s / n) : 0.06 };
   }
   function noSegmento(x, y, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a.x - t * dx, y - a.y - t * dy); }
   // Larguras da silhueta divididas pelo comprimento real do tronco. Lado coberto pelo braço usa o outro lado.
