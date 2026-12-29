@@ -31,7 +31,7 @@ button[aria-pressed=true]{background:var(--ink);color:#151311}
 .arq input{position:absolute;opacity:0;width:1px;height:1px}
 :focus-visible,.arq:focus-within{outline:3px solid #fff;outline-offset:2px}
 input[type=range]{width:100%;accent-color:var(--lapis);height:44px;margin:0}
-input[type=text]{font:16px Barlow,sans-serif;min-height:44px;width:100%;background:#000;color:var(--ink);border:1px solid var(--linha);padding:8px 12px}
+input[type=text],input[type=password]{font:16px Barlow,sans-serif;min-height:44px;width:100%;background:#000;color:var(--ink);border:1px solid var(--linha);padding:8px 12px}
 .folha{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:4px;background:#000;padding:8px;height:300px;overflow-y:auto;align-content:start}
 .folha figure{margin:0;font-size:13px;color:var(--fraco);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .folha img{width:100%;height:54px;object-fit:cover;display:block}
@@ -61,7 +61,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <div class="duas">
 <section class="painel" id="pBusca"><h2>O que procurar</h2>
 <div class="visor"><p class="f" id="vazioQ">Escolha uma foto, ou um vídeo para pausar no frame certo. Também dá para colar uma imagem.</p><video id="vq" muted playsinline hidden></video><canvas id="cq" hidden></canvas></div>
-<div id="medidas" hidden style="margin:12px 0"><p>Confira as linhas: elas devem encostar nas bordas do corpo. Se alguma estiver errada, arraste para corrigir.</p><canvas id="cm" style="display:block;max-width:100%;max-height:60vh;margin:0 auto 12px" role="img" aria-label="A pessoa do seu frame com as linhas medidas"></canvas><div id="mLinhas"></div></div><p id="aviso" role="status" hidden></p>
+<div id="medidas" hidden style="margin:12px 0"><p>Arraste as bolinhas até cada linha encostar nas bordas do corpo. A bolinha do meio move a linha inteira. Linha tracejada ainda não foi medida.</p><canvas id="cm" style="display:block;max-width:100%;max-height:60vh;margin:0 auto 12px" role="img" aria-label="A pessoa do seu frame com as linhas medidas"></canvas><div class="acoes" style="margin-bottom:8px"><button id="auto" hidden>Voltar às linhas automáticas</button><button id="refaz" class="vai" hidden>Reordenar com estas linhas</button></div><p class="f" id="legL"></p></div><p id="aviso" role="status" hidden></p>
 <div id="tempoQ" hidden><input type="range" id="tq" min="0" max="1" step="0.01" value="0" aria-label="Instante do vídeo"><div class="acoes"><button id="menos">Frame anterior</button><button id="mais">Próximo frame</button><button id="usar">Usar este frame</button></div></div>
 <div class="acoes"><label class="arq">Escolher foto ou vídeo<input type="file" id="fq" accept="image/*,video/*"></label><button id="cortar" disabled aria-pressed="false">Marcar só uma parte</button><button id="inteiro" hidden>Usar inteira</button></div>
 </section>
@@ -74,6 +74,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 </div>
 <fieldset style="border:0;padding:0;margin:16px 0 0"><legend style="padding:0 0 6px">O que procurar?</legend><div class="acoes"><button id="mCorpo" aria-pressed="true">Corpo parecido</button><button id="mCena" aria-pressed="false">A mesma cena</button></div></fieldset>
 <label for="dica" style="display:block;margin-top:16px">Assunto, em inglês (para corpo parecido, pode deixar vazio)</label><input type="text" id="dica" maxlength="120" placeholder="ex.: contemporary dance duo stage">
+<details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0">Fontes de fotos</summary><p class="f">Sem conta: Openverse, Wikimedia Commons, Dailymotion e Internet Archive. Com uma chave gratuita do <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">Pexels</a>, entra também um banco grande de fotos de gente de corpo inteiro. A chave fica só neste aparelho.</p><label for="pexels">Chave do Pexels (opcional)</label><input type="password" id="pexels" autocomplete="off"><div class="acoes" style="margin-top:8px"><button id="esquecer">Esquecer fotos já vistas</button></div></details>
 <div class="acoes" style="margin-top:12px"><button id="conf" disabled>Conferir medidas</button><button class="vai" id="web" disabled>Procurar na internet</button><button id="vai" disabled>Procurar nos arquivos</button><button id="parar" hidden>Parar</button><span id="msg" role="status" class="f"></span></div>
 <section class="painel" id="fora" style="margin-top:16px" hidden><h2>Procurar na internet</h2>
 <p>Os acervos abertos não responderam. Confira a conexão e tente de novo. Se preferir, salve o frame abaixo (toque e segure, ou botão direito) e envie em um destes buscadores:</p>
@@ -82,7 +83,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <p>Baixe o que eles acharem e adicione em "Nos seus arquivos" para conferir a geometria. </p></section>
 <section id="res" hidden>
 <div id="grande" hidden><h2 id="tit"></h2><p class="f" id="sub"></p>
-<div id="palco"><canvas id="cg"></canvas></div>
+<div id="palco"><canvas id="cg"></canvas></div><div class="acoes" id="edG" hidden style="margin:8px 0"><button id="refazG" class="vai" disabled>Reordenar com estas linhas</button><span class="f">Se uma linha estiver fora do corpo, arraste as bolinhas.</span></div>
 <div id="ctrl"><label for="alfa" id="alfaTxt">Sobreposição do seu frame</label><input type="range" id="alfa" min="0" max="100" value="0">
 <div class="acoes"><button id="dif" aria-pressed="false">Mostrar diferença</button><button id="pts" aria-pressed="false">Mostrar pontos</button></div></div>
 <dl class="nums" id="nums" style="margin:16px 0 28px"></dl></div>
@@ -94,11 +95,11 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 16</p>
+<p class="f" id="versao">Versão 17</p>
 </main>
 <script src="motor.js?v=13"></script>
-<script src="corpo/corpo.js?v=16"></script>
-<script src="fontes.js?v=13"></script>
+<script src="corpo/corpo.js?v=17"></script>
+<script src="fontes.js?v=17"></script>
 <script>
 {
 const $ = i => document.getElementById(i), LADO = 640, M = criarMotor();
@@ -223,8 +224,8 @@ $('dica').oninput = e => { try { sessionStorage.setItem('br-dica', e.target.valu
 // ---------- busca ----------
 const visita = Date.now().toString(36); let frameN = 0;
 let achados = [], notas = [], buscaN = 0, atual = null;
-try { notas = JSON.parse(localStorage.getItem('br-notas-16') || '[]'); $('falta').value = localStorage.getItem('br-falta-16') || ''; } catch (e) {}
-const salvar = () => { try { localStorage.setItem('br-notas-16', JSON.stringify(notas)); localStorage.setItem('br-falta-16', $('falta').value); } catch (e) {} $('cont').textContent = notas.length ? `${notas.length} avaliações guardadas` : ''; };
+try { notas = JSON.parse(localStorage.getItem('br-notas-17') || '[]'); $('falta').value = localStorage.getItem('br-falta-17') || ''; } catch (e) {}
+const salvar = () => { try { localStorage.setItem('br-notas-17', JSON.stringify(notas)); localStorage.setItem('br-falta-17', $('falta').value); } catch (e) {} $('cont').textContent = notas.length ? `${notas.length} avaliações guardadas` : ''; };
 $('falta').oninput = salvar;
 const lerQuadro = async q => pixels(await abrirImg(q.blob), q.w, q.h);
 
@@ -324,49 +325,79 @@ async function firme(c) {
 const NOMES = { peito: 'Peito', cintura: 'Cintura', quadris: 'Quadril' }, RELS = { 'peito/quadril': ['Peito', 'o', 'quadril'], 'peito/cintura': ['Peito', 'o', 'cintura'], 'cintura/quadril': ['Cintura', 'a', 'quadril'] };
 const emPalavras = a => a.partes.map(([k, d]) => { const [x, g, y] = RELS[k], v = Math.round(d * 100); return Math.abs(v) < 3 ? `${x} para ${y}: igual` : `${x} para ${y}: ${Math.abs(v)}% mais ${v > 0 ? 'larg' : 'estreit'}${g}`; }).join(' · ');
 const CORES = { peito: '#ffd23d', cintura: '#4de1ff', quadris: '#ff6b5e' };
-function riscar(x, c, l) { for (const { nome, a, b } of C.tracos(c)) for (const [cor, e] of [['#000', l * 2.2], [CORES[nome], l]]) { x.strokeStyle = cor; x.lineWidth = e; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); } }
+function riscar(x, c, l) { for (const { nome, a, b, solta } of C.tracos(c)) { if (solta && !x.canvas.edita) continue; x.setLineDash(solta ? [l * 4, l * 3] : []); for (const [cor, e] of [['#000', l * 2.2], [CORES[nome], l]]) { x.strokeStyle = cor; x.lineWidth = e; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); } x.setLineDash([]); } }
+// Edição das linhas com o dedo. edita = { c: corpo, k, ox, oy (foto → canvas), pinta, fim }. As bolinhas ficam para fora, assim o dedo não cobre a borda.
+const escalaTela = t => t.width / (t.getBoundingClientRect().width || t.width);
+function pegas(t) {
+  const E = t.edita, u = escalaTela(t), P = p => [p[0] * E.k + E.ox, p[1] * E.k + E.oy];
+  return C.tracos(E.c).flatMap(({ nome, a, b }) => { const A = P(a), B = P(b), n = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, d = [(B[0] - A[0]) / n, (B[1] - A[1]) / n], f = 20 * u, dentro = (x, y) => [Math.max(9 * u, Math.min(t.width - 9 * u, x)), Math.max(9 * u, Math.min(t.height - 9 * u, y))];
+    return [{ nome, q: 'a', p: dentro(A[0] - d[0] * f, A[1] - d[1] * f) }, { nome, q: 'b', p: dentro(B[0] + d[0] * f, B[1] + d[1] * f) }, { nome, q: 'm', p: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] }]; });
+}
+function pintarPegas(t) {
+  const x = t.getContext('2d'), u = escalaTela(t); x.setTransform(1, 0, 0, 1, 0, 0);
+  for (const h of pegas(t)) { x.beginPath(); x.arc(h.p[0], h.p[1], (h.q === 'm' ? 5 : 9) * u, 0, 7); x.fillStyle = CORES[h.nome]; x.fill(); x.lineWidth = 2 * u; x.strokeStyle = '#000'; x.stroke(); }
+}
+function editavel(t) {
+  let g = null; const pos = e => { const r = t.getBoundingClientRect(); return [(e.clientX - r.left) * t.width / r.width, (e.clientY - r.top) * t.height / r.height]; };
+  const perto = p => { if (!t.edita || ocupado) return null; const u = escalaTela(t), h = pegas(t).map(h => [Math.hypot(h.p[0] - p[0], h.p[1] - p[1]) + (h.q === 'm' ? 6 * u : 0), h]).sort((a, b) => a[0] - b[0])[0]; return h && h[0] < 30 * u ? h[1] : null; };
+  t.addEventListener('touchstart', e => { if (e.touches.length === 1 && perto(pos(e.touches[0]))) e.preventDefault(); }, { passive: false }); // fora das bolinhas a página rola normalmente
+  t.addEventListener('pointerdown', e => { const p = pos(e), h = perto(p); if (!h) return; const l = C.tracos(t.edita.c).find(l => l.nome === h.nome); g = { h, p, a: l.a, b: l.b }; t.setPointerCapture(e.pointerId); });
+  t.addEventListener('pointermove', e => { if (!g) return; const E = t.edita, p = pos(e), dx = (p[0] - g.p[0]) / E.k, dy = (p[1] - g.p[1]) / E.k, v = q => [q[0] + dx, q[1] + dy]; E.c.man = { ...E.c.man, [g.h.nome]: [g.h.q === 'b' ? g.a : v(g.a), g.h.q === 'a' ? g.b : v(g.b)] }; E.pinta(); });
+  for (const n of ['pointerup', 'pointercancel']) t.addEventListener(n, () => { if (!g) return; g = null; t.edita.fim(); });
+}
 // O que foi medido no frame, com ajuste manual de cada linha
 function desenharQ() {
-  const c = Q?.corpo; if (!c) return; const r = c.ref, k = c.caixa.map((v, i) => v / r.k + (i % 2 ? r.y : r.x)), f = 0.15 * Math.max(k[2] - k[0], k[3] - k[1]);
-  const x0 = Math.max(0, k[0] - f), y0 = Math.max(0, k[1] - f), w = Math.min(fonte.width, k[2] + f) - x0, h = Math.min(fonte.height, k[3] + f) - y0, e = Math.min(8, 900 / Math.max(w, h)), t = $('cm'), x = t.getContext('2d');
+  const c = Q?.corpo; if (!c) return; const r = c.ref, tr = [11, 12, 23, 24].map(i => c.p2[i]), T = Math.hypot(tr[0].x + tr[1].x - tr[2].x - tr[3].x, tr[0].y + tr[1].y - tr[2].y - tr[3].y) / 2, X = tr.reduce((s, p) => s + p.x, 0) / 4, Y = tr.reduce((s, p) => s + p.y, 0) / 4,
+    k = (c.vis[11] ? [X - 1.1 * T, Y - 0.9 * T, X + 1.1 * T, Y + 1.1 * T] : c.caixa).map((v, i) => v / r.k + (i % 2 ? r.y : r.x)), f = 0.05 * Math.max(k[2] - k[0], k[3] - k[1]);
+  const x0 = Math.max(0, k[0] - f), y0 = Math.max(0, k[1] - f), w = Math.min(fonte.width, k[2] + f) - x0, h = Math.min(fonte.height, k[3] + f) - y0, e = Math.min(12, 900 / Math.max(w, h)), t = $('cm'), x = t.getContext('2d');
   t.width = w * e; t.height = h * e; x.imageSmoothingQuality = 'high'; x.drawImage(fonte, x0, y0, w, h, 0, 0, t.width, t.height);
-  x.setTransform(e / r.k, 0, 0, e / r.k, (r.x - x0) * e, (r.y - y0) * e); riscar(x, c, 4 * r.k / e); x.setTransform(1, 0, 0, 1, 0, 0);
+  x.setTransform(e / r.k, 0, 0, e / r.k, (r.x - x0) * e, (r.y - y0) * e); t.edita = { c, k: e / r.k, ox: (r.x - x0) * e, oy: (r.y - y0) * e, pinta: desenharQ, fim: mostrarMedidas }; const u = escalaTela(t); riscar(x, c, 3 * u * r.k / e); pintarPegas(t);
 }
 function mostrarMedidas() {
-  const c = Q?.corpo, L = c ? C.linhas(c) : {}; $('medidas').hidden = !Object.keys(L).length; $('mLinhas').replaceChildren(); if (!c) return; desenharQ();
-  for (const n of Object.keys(L)) {
-    const i = el('input', { type: 'range', id: 'l-' + n, min: 60, max: 140, step: 1, value: Math.round((c.aj?.[n] ?? 1) * 100) }), b = el('label', { htmlFor: 'l-' + n }), t = () => { b.textContent = `${NOMES[n]}: ${+i.value === 100 ? 'como medi' : (i.value > 100 ? '+' : '') + (i.value - 100) + '%'}`; b.style.borderLeft = `6px solid ${CORES[n]}`; b.style.paddingLeft = '8px'; };
-    i.oninput = () => { c.aj = { ...c.aj, [n]: i.value / 100 }; t(); desenharQ(); };
-    i.onchange = () => { if (!ocupado && !$('res').hidden && alvoCorpo === c && quadros.length) procurarCorpo(); }; t(); $('mLinhas').append(el('div', { className: 'regua' }, b, i));
-  }
+  const c = Q?.corpo; $('medidas').hidden = !c; if (!c) return; desenharQ(); const mexeu = Object.keys(c.man || {}).length > 0;
+  $('auto').hidden = !mexeu; $('refaz').hidden = !mexeu || !quadros.length || $('res').hidden; avisar();
+  $('legL').textContent = 'Amarela: peito. Azul: cintura. Vermelha: quadril.';
 }
-$('conf').onclick = async () => { if (ocupado || !Q) return; travar(true); msg('Medindo o seu frame…'); try { await medirFrame(); msg(Q.corpo ? 'Confira as linhas acima.' : 'Não achei uma pessoa neste frame.'); if (Q.corpo) { mostrarMedidas(); $('medidas').scrollIntoView({ block: 'start' }); } } catch (e) { msg('Não consegui medir: ' + e.message); } travar(false); };
+$('auto').onclick = () => { if (!ocupado && Q?.corpo) { delete Q.corpo.man; mostrarMedidas(); } };
+$('refaz').onclick = $('refazG').onclick = () => { if (!ocupado) procurarCorpo(); };
+const PORQUE = { linhas: 'não deu para medir as três linhas', braço: 'braço ou manga na frente ou colado ao tronco', borda: 'um lado do tronco não aparece', perna: 'sentado, agachado ou de pernas abertas', lado: 'corpo de lado', degrau: 'contorno irregular, roupa ou objeto atrapalhando' };
+function avisar() {
+  const c = Q?.corpo, r = c ? C.problemas(c) : []; $('aviso').hidden = !r.length;
+  $('aviso').textContent = r.length ? `Neste frame a medida automática pode sair errada (${r.map(k => PORQUE[k]).join('; ')}). Posicione as três linhas à mão acima, ou use um frame com o tronco livre.` : '';
+}
+editavel($('cm')); editavel($('cg'));
+// Sem pessoa detectada, ainda dá para medir à mão: as linhas começam no meio da imagem
+function corpoManual() {
+  const w = fonte.width, h = fonte.height, z = () => Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0 })), p2 = z(), T = h / 4; for (const [i, sx, y] of [[11, 1, 0], [12, -1, 0], [23, 1, 1], [24, -1, 1]]) p2[i] = { x: w / 2 + sx * T * 0.3, y: h * 0.35 + y * T, z: 0 };
+  return { p2, p3: z(), vis: Array(33).fill(0), larg: null, enc: 1, caixa: [0, 0, w, h], ref: { x: 0, y: 0, k: 1 } };
+}
+$('conf').onclick = async () => { if (ocupado || !Q) return; travar(true); msg('Medindo o seu frame…'); try { await medirFrame(); msg('Confira as linhas acima.'); if (Q.corpo) { mostrarMedidas(); $('medidas').scrollIntoView({ block: 'start' }); } } catch (e) { msg('Não consegui medir: ' + e.message); } travar(false); };
 async function medirFrame() { // mede o frame antes de baixar qualquer coisa, para avisar cedo
-  await carregar(); if (!Q.corpo) { Q.corpo = await corpoDaBusca(); mostrarMedidas(); }
-  $('aviso').hidden = !Q.corpo || Object.keys(C.linhas(Q.corpo)).length === 3; $('aviso').textContent = 'Não deu para medir peito, cintura e quadril neste frame. Use um frame de frente ou de costas, com o corpo aparecendo até a coxa e os braços afastados.'; return Q.corpo;
+  await carregar(); if (!Q.corpo) { Q.corpo = await corpoDaBusca() || corpoManual(); mostrarMedidas(); }
+  avisar(); return Q.corpo;
 }
 async function procurarCorpo() {
   travar(true); $('res').hidden = true; const t0 = performance.now();
   try {
     await carregar(); diag = { modo: 'corpo', imagens: quadros.length, daWeb: quadros.filter(q => q.midia.web).length };
     alvoCorpo = await medirFrame();
-    if (!alvoCorpo) throw new Error('não achei uma pessoa no seu frame. Tente um frame com o corpo mais visível.');
-    const medirContra = b => C.comparar(alvoCorpo, b);
+    if (Object.keys(C.linhas(alvoCorpo)).length < 3) throw new Error('faltam linhas no seu frame. Toque em "Conferir medidas" e posicione as três linhas.');
+    const medirContra = b => { const r = C.comparar(alvoCorpo, b); if (r) { r.prob = C.problemas(b); if (r.prob.length) r.nivel = 0; } return r; };
     const porM = new Map(); let gente = 0, comparaveis = 0;
     for (const [i, q] of quadros.entries()) {
       q.corpos ??= await corpos((await lerQuadro(q)).c); gente += q.corpos.length;
       for (const b of q.corpos) { const r = medirContra(b, q); if (!r) continue; comparaveis++; const m = q.midia, a = porM.get(m), n = { ...r, q, t: q.t, b, corpoModo: true, outros: a?.outros || [] }; if (q.t != null) n.outros.push([r.nota, q.t]); if (!a || r.nota > a.nota) porM.set(m, n); }
       $('prog').value = (i + 1) / quadros.length; if (i % 3 === 0) { msg(`Medindo corpos: ${i + 1} de ${quadros.length}`); await new Promise(r => setTimeout(r)); }
     }
-    const ordem = (a, b) => b.nivel - a.nivel || b.nota - a.nota; achados = [...porM.values()].sort(ordem);
-    for (const [i, a] of achados.slice(0, 24).entries()) {
+    const ordem = (a, b) => b.nivel - a.nivel || !!a.prob.length - !!b.prob.length || b.nota - a.nota; achados = [...porM.values()].sort(ordem);
+    for (const [i, a] of achados.slice(0, 32).entries()) {
       const k = a.b.caixa; if (a.b.zoom) continue; msg(`Medindo de perto: ${i + 1}`); await new Promise(r => setTimeout(r));
       const n = await ampliar(await lerQuadro(a.q), a.b); a.b.zoom = true; if (!n) continue; n.zoom = true; const r = medirContra(n, a.q); if (r) { a.q.corpos[a.q.corpos.indexOf(a.b)] = n; Object.assign(a, r, { b: n }); }
     }
     achados.sort(ordem); { const visto = new Set(); achados = achados.filter(a => { const k = [a.corpo, a.partes[0][1], a.partes[1]?.[1] ?? 0].map(v => v.toFixed(3)).join(); return !visto.has(k) && visto.add(k); }); }
     { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.min(40, Math.max(bons, 24))); }
     { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.max(bons, 6)); }
-    Object.assign(diag, { linhas: C.linhas(alvoCorpo), ajuste: alvoCorpo.aj ?? null, gente, comparaveis, busca: { w: fonte.width, h: fonte.height, partesVisiveis: alvoCorpo.vis.slice(11, 29).filter(v => v >= 0.5).length, larguras: alvoCorpo.larg?.map(v => v && +v.toFixed(2)) ?? null }, melhores: achados.slice(0, 8).map(a => [a.corpo && +a.corpo.toFixed(2), a.nivel]) });
+    Object.assign(diag, { linhas: C.linhas(alvoCorpo), manual: Object.keys(alvoCorpo.man || {}), problemas: C.problemas(alvoCorpo), recusadas: achados.filter(a => a.prob.length).length, gente, comparaveis, busca: { w: fonte.width, h: fonte.height, partesVisiveis: alvoCorpo.vis.slice(11, 29).filter(v => v >= 0.5).length, larguras: alvoCorpo.larg?.map(v => v && +v.toFixed(2)) ?? null }, melhores: achados.slice(0, 8).map(a => [a.corpo && +a.corpo.toFixed(2), a.nivel]) });
     for (const a of achados) { a.quadro ??= await lerQuadro(a.q); a.outros = [...new Set(a.outros.filter(o => o[1] !== a.t).sort((x, y) => y[0] - x[0]).map(o => o[1]))]; }
     pintarCorpo(Q, gente); msg(`${comparaveis} de ${gente} pessoas puderam ser comparadas, em ${num((performance.now() - t0) / 1000)} s.` + (Object.keys(C.linhas(alvoCorpo)).length < 3 ? ' No seu frame não deu para medir o contorno do tronco. Prefira um frame de frente, com o quadril visível e os braços afastados.' : ''));
   } catch (e) { console.error(e); msg('A busca parou: ' + e.message); }
@@ -377,7 +408,7 @@ function abrirCorpo(a, rolar) {
   atual = null; $('grande').hidden = false; $('ctrl').hidden = true; document.querySelectorAll('.item').forEach(i => i.classList.toggle('on', i.a === a));
   $('tit').textContent = TIT[a.nivel][0]; $('sub').replaceChildren(a.q.midia.web ? liga(a.q.midia.pagina, lugar(a)) : lugar(a));
   const { w, h } = a.q, k = a.b.caixa, f = 0.25 * Math.max(k[2] - k[0], k[3] - k[1]) + 10, x0 = Math.max(0, k[0] - f), y0 = Math.max(0, k[1] - f), x1 = Math.min(w, k[2] + f), y1 = Math.min(h, k[3] + f), e = Math.min(6, 1100 / Math.max(x1 - x0, y1 - y0)), c = $('cg'), x = c.getContext('2d');
-  c.width = (x1 - x0) * e; c.height = (y1 - y0) * e; x.setTransform(e, 0, 0, e, -x0 * e, -y0 * e); desenharCorpo(x, a); x.setTransform(1, 0, 0, 1, 0, 0);
+  c.width = (x1 - x0) * e; c.height = (y1 - y0) * e; x.setTransform(e, 0, 0, e, -x0 * e, -y0 * e); c.edita = { c: a.b, k: e, ox: -x0 * e, oy: -y0 * e, pinta: () => abrirCorpo(a), fim: () => { $('refazG').disabled = false; Object.assign(a, C.comparar(alvoCorpo, a.b)); abrirCorpo(a); } }; desenharCorpo(x, a); pintarPegas(c); $('edG').hidden = false;
   const pior = a.partes.slice().sort((m, n) => Math.abs(n[1]) - Math.abs(m[1]))[0];
   $('nums').replaceChildren(...[['Diferença das proporções', a.corpo == null ? 'Sem medida' : num(a.corpo * 100, 0) + '%'], ['Onde mais difere', pior ? `${pior[0].replace('/', ' para ')} ${pior[1] > 0 ? '+' : ''}${num(pior[1] * 100, 0)}%` : 'Sem medida']].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
   if (rolar) $('grande').scrollIntoView({ block: 'start' });
@@ -395,15 +426,15 @@ function linhasRuins(chave, med) {
   const ja = () => notas.find(n => n.chave === chave), b = el('button', { textContent: 'As linhas estão erradas', style: 'font-size:14px;padding:6px 10px' }), pinta = () => b.setAttribute('aria-pressed', !!ja()?.linhasErradas); pinta();
   b.onclick = () => { const v = ja(), n = { ...med, ...v, chave, linhasErradas: !v?.linhasErradas }; notas = [...notas.filter(x => x.chave !== chave), n]; salvar(); pinta(); }; return b;
 }
-const PERTO = ['Os mais próximos', 'A proporção não bateu, ou não deu para medir tudo. São só os que chegaram mais perto.'];
+const PERTO = ['Os mais próximos', 'A proporção não bateu, ou a medida não é confiável. Toque na foto para corrigir as linhas à mão. São só os que chegaram mais perto.'];
 const TIT = [PERTO, ['Proporções próximas', 'A relação entre peito, cintura e quadril é próxima.'], ['Corpo parecido', 'A relação entre peito, cintura e quadril é quase igual.']];
 function pintarCorpo(alvo, gente) {
   const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
   const cartao = a => {
     const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
-    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, ajuste: alvoCorpo.aj ?? null, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
+    const chave = visita + '-' + frameN + '-' + a.q.midia.n, med = { tema: a.q.midia.tema, frame: frameN, tipo: 'corpo', nivel: a.nivel, corpo: r(a.corpo), inst: r(a.inst), perfil: a.b.larg?.map(r) ?? null, busca: alvoCorpo.larg?.map(r) ?? null, linhasBusca: Object.values(C.linhas(alvoCorpo)).map(l => r(l.v)), linhas: Object.values(C.linhas(a.b)).map(l => r(l.v)), manual: Object.keys(a.b.man || {}).length, prob: a.prob, partes: a.partes.map(p => [p[0], r(p[1])]), web: !!a.q.midia.web, video: a.q.midia.video };
     const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Diferença da proporção: ${num(a.corpo * 100, 0)}%` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
-      el('span', { className: 'f', textContent: emPalavras(a) }),
+      el('span', { className: 'f', textContent: emPalavras(a) }), a.prob.length ? el('span', { className: 'f', textContent: `Medida pouco confiável: ${a.prob.map(k => PORQUE[k]).join('; ')}.` }) : '',
       regua('Proporção', 'acertoCorpo', chave, med, a), linhasRuins(chave, med)); i.a = a; return i;
   };
   for (const n of [2, 1, 0]) {
@@ -425,27 +456,34 @@ function recorteCheio(m = 1600) { // o índice recebe o frame em boa resolução
 async function ateMeioMega(c) { // limite de envio do índice: 500 KB
   for (let q = 0.92; ; q -= 0.12) { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (b.size < 480e3) return b; if (q < 0.5) { c = recorteCheio(1000); q = 0.95; } }
 }
-const F = criarFontes(), POR_VIDEO = 12, MAX_VIDEOS = 6;
+const F = criarFontes(undefined, undefined, () => $('pexels').value.trim()), POR_VIDEO = 12, MAX_VIDEOS = 6;
 // Devolve false só quando nenhuma fonte pôde ser alcançada
 let leva = 0, assuntoAtual = '';
+// Lembra, só neste aparelho, que fotos já vieram e em que página parou cada assunto, para não repetir
+const lerMem = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch (e) { return v; } }, gravarMem = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const vistas = new Set(lerMem('br-vistas', [])), paginas = lerMem('br-paginas', {});
+const marca = u => { let h = 5381; for (let i = 0; i < u.length; i++) h = (h * 33 ^ u.charCodeAt(i)) >>> 0; return h.toString(36); };
+const misturar = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); let ordemTemas = [];
+$('esquecer').onclick = () => { vistas.clear(); for (const k in paginas) delete paginas[k]; gravarMem('br-vistas', []); gravarMem('br-paginas', {}); msg('Pronto. As fotos já vistas podem aparecer de novo.'); };
+$('pexels').value = lerMem('br-pexels', ''); $('pexels').onchange = e => { gravarMem('br-pexels', e.target.value.trim()); msg(e.target.value.trim() ? 'Chave guardada neste aparelho.' : 'Chave removida.'); };
 const LEVAS = 8, BASTA = 8; // no modo corpo segue sozinho até juntar 8 pessoas parecidas vindas da internet ou completar 8 levas
 // Temas que costumam mostrar adultos de corpo inteiro. O assunto digitado vem primeiro; depois a busca alterna.
-const TEMAS = ['contemporary dancer', 'fitness model', 'fashion model runway', 'samba dancer', 'yoga instructor', 'flamenco dancer', 'figure competition athlete', 'salsa dancer'];
+const TEMAS = ['contemporary dancer', 'fitness model', 'fashion model runway', 'samba dancer', 'yoga instructor', 'flamenco dancer', 'figure competition athlete', 'salsa dancer', 'woman full body portrait', 'man full body portrait', 'sportswear model', 'pilates instructor', 'ballet dancer rehearsal', 'track and field athlete', 'gymnast adult', 'aerobics instructor', 'street dancer', 'model standing studio', 'personal trainer', 'volleyball player standing', 'beach volleyball player', 'triathlete', 'jazz dancer', 'pole vault athlete'];
 // Corpos mais largos quase não aparecem nos temas acima
-const TEMAS_LARGO = ['plus size model', 'curvy woman full body', 'bodybuilder posing', 'belly dancer', 'plus size dancer', 'powerlifter', 'swimmer athlete standing', 'wrestler standing'];
+const TEMAS_LARGO = ['plus size model', 'curvy woman full body', 'bodybuilder posing', 'belly dancer', 'plus size dancer', 'powerlifter', 'swimmer athlete standing', 'wrestler standing', 'curvy fitness', 'plus size fashion', 'weightlifter standing', 'shot put athlete', 'strongman competitor', 'plus size yoga', 'curvy model studio', 'rugby player standing', 'judo athlete', 'crossfit athlete'];
 const temasDoCorpo = () => { // escolhe pela largura média do tronco medida no frame; os dois grupos entram, muda quem vem primeiro
   const v = (Q?.corpo?.larg || []).slice(3, 8).filter(x => x), largo = v.length > 2 && v.reduce((s, x) => s + x, 0) / v.length > 0.6;
-  const [a, b] = largo ? [TEMAS_LARGO, TEMAS] : [TEMAS, TEMAS_LARGO]; return a.concat(b);
+  const [a, b] = largo ? [TEMAS_LARGO, TEMAS] : [TEMAS, TEMAS_LARGO]; return misturar(a).concat(misturar(b));
 };
 let parar = false;
 $('parar').onclick = () => { parar = true; $('parar').disabled = true; msg('Parando…'); };
 async function procurarAberto(q, continuar) {
-  if (!continuar) { leva = 0; achados = []; } else if (q !== assuntoAtual) leva = 0; assuntoAtual = q; let soma = 0, motivos = [], caiuTudo = 0;
+  if (!continuar) { leva = 0; achados = []; if (modo === 'corpo' && quadros.some(x => x.midia.web)) { quadros = quadros.filter(x => !x.midia.web); quadros.forEach((x, i) => { x.id = i; x.pendente = true; }); W.forEach(w => pedir(w, 'limpar')); $('folha').textContent = ''; } } else if (q !== assuntoAtual) leva = 0; assuntoAtual = q; let soma = 0, motivos = [], caiuTudo = 0;
   parar = false; $('parar').disabled = false; $('parar').hidden = modo !== 'corpo';
   if (modo === 'corpo') { travar(true); msg('Medindo o seu frame…'); try { await medirFrame(); } catch (e) { console.warn(e); } travar(false); }
-  const temas = modo === 'corpo' ? [...new Set([q, ...temasDoCorpo()].filter(Boolean))] : [q];
+  if (!leva || !ordemTemas.length) ordemTemas = temasDoCorpo(); const temas = modo === 'corpo' ? [...new Set([q, ...ordemTemas].filter(Boolean))] : [q];
   for (let n = 0; n < LEVAS; n++) {
-    const tema = temas[leva % temas.length], r = await umaLeva(tema, Math.floor(leva / temas.length)); if (!r) { if (!n) { $('parar').hidden = true; return false; } if (++caiuTudo > 1) break; leva++; continue; }
+    const tema = temas[leva % temas.length], r = await umaLeva(tema, modo === 'corpo' ? paginas[tema] || 0 : leva); if (r && modo === 'corpo') { paginas[tema] = r.total ? (paginas[tema] || 0) + 1 : 0; gravarMem('br-paginas', paginas); } if (!r) { if (!n) { $('parar').hidden = true; return false; } if (++caiuTudo > 1) break; leva++; continue; }
     leva++; soma += r.ok; motivos = r.motivos; if (diag) Object.assign(diag, { assunto: q, tema, levas: leva, vieram: soma, motivos });
     if (modo !== 'corpo' || parar || achados.filter(a => a.nivel && a.q.midia.web).length >= BASTA) break;
     if (n < LEVAS - 1) msg(`${achados.filter(a => a.nivel).length} parecidas em ${quadros.length} imagens. Buscando mais…`);
@@ -459,7 +497,7 @@ async function procurarAberto(q, continuar) {
 async function umaLeva(q, leva) {
   travar(true); $('res').hidden = $('paginas').hidden = true; msg('Procurando nos acervos abertos…');
   const r = await F.procurar(q, leva); if (r.falhas.length === r.total) { travar(false); return null; }
-  const ja = new Set(quadros.map(x => x.midia.url)), novos = r.itens.filter(i => !ja.has(i.url)), total = novos.length, vids = novos.filter(i => i.video).slice(0, MAX_VIDEOS), fila = novos.slice(); let k = 0, ok = 0;
+  const ja = new Set(quadros.map(x => x.midia.url)), novos = r.itens.filter(i => !ja.has(i.url) && !(modo === 'corpo' && vistas.has(marca(i.url)))), total = novos.length, vids = novos.filter(i => i.video).slice(0, MAX_VIDEOS), fila = novos.slice(); let k = 0, ok = 0;
   if (!quadros.length) $('folha').textContent = '';
   const pegar = async u => { const b = await fetch(u, { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' }); if (!b.ok) throw 0; return abrirImg(await b.blob()); };
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -467,7 +505,7 @@ async function umaLeva(q, leva) {
       try {
         const g = await pegar(i.url).catch(e => { if (i.reserva) return pegar(i.reserva); throw e; }); if (Math.min(g.naturalWidth, g.naturalHeight) < 60) throw 0;
         i.midia = { n: midias++, nome: i.titulo || new URL(i.pagina).hostname, url: i.url, pagina: i.pagina, web: true, video: false, tema: q };
-        await guardar(g, g.naturalWidth, g.naturalHeight, i.midia, null); ok++;
+        await guardar(g, g.naturalWidth, g.naturalHeight, i.midia, null); ok++; if (modo === 'corpo') vistas.add(marca(i.url));
       } catch (e) {}
       $('prog').value = 0.7 * ++k / total; msg(`Baixando candidatos: ${k} de ${total}`);
     }
@@ -481,10 +519,11 @@ async function umaLeva(q, leva) {
     } catch (e) {} finally { v.removeAttribute('src'); v.load(); }
     $('prog').value = 0.7 + 0.3 * (n + 1) / vids.length;
   }
+  if (modo === 'corpo') gravarMem('br-vistas', [...vistas].slice(-8000));
   $('limpar').hidden = !quadros.length; travar(false);
-  if (!ok) { return { ok, novos: 0, motivos: r.motivos }; }
+  if (!ok) { return { ok, novos: 0, total: r.itens.length, motivos: r.motivos }; }
   await (modo === 'corpo' ? procurarCorpo() : procurar());
-  return { ok, novos: total, motivos: r.motivos };
+  return { ok, novos: total, total: r.itens.length, motivos: r.motivos };
 }
 const seguro = u => { try { return /^https?:$/.test(new URL(u).protocol) ? u : null; } catch (e) { return null; } };
 const liga = (u, t) => el('a', { href: seguro(u) || '#', target: '_blank', rel: 'noopener noreferrer', textContent: t });
@@ -533,7 +572,7 @@ function encaixar(a, alvo) { // leva o frame buscado para dentro do quadro achad
   const c = el('canvas', { width: w, height: h }); c.getContext('2d').putImageData(o, 0, 0); return c;
 }
 function desenhar() {
-  const a = atual; if (!a) return; const c = $('cg'), f = a.quadro, e = 2; c.width = f.w * e; c.height = f.h * e;
+  const a = atual; if (!a) return; $('edG').hidden = true; $('cg').edita = null; const c = $('cg'), f = a.quadro, e = 2; c.width = f.w * e; c.height = f.h * e;
   const x = c.getContext('2d'), dif = $('dif').getAttribute('aria-pressed') === 'true'; x.scale(e, e); x.drawImage(f.c, 0, 0);
   a.enc ??= encaixar(a, a.alvo);
   if (dif) { x.globalCompositeOperation = 'difference'; x.drawImage(a.enc, 0, 0); x.globalCompositeOperation = 'source-over'; }
@@ -584,7 +623,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v16\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v17\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };

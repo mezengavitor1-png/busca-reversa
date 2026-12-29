@@ -3,7 +3,7 @@
 Escolha um frame e encontre pessoas com o corpo parecido, ou a mesma cena. Tudo roda no navegador: suas fotos e vídeos não saem do aparelho.
 
 - **Nos seus arquivos:** carregue fotos e vídeos e procure neles.
-- **Na internet, sem conta:** escreva o assunto. A página consulta Openverse, Wikimedia Commons e Dailymotion (só o texto é enviado) e compara os resultados com o seu frame.
+- **Na internet, sem conta:** escreva o assunto. A página consulta Openverse, Wikimedia Commons, Dailymotion, Internet Archive e, com chave própria, Pexels (só o texto é enviado) e compara os resultados com o seu frame.
 
 A comparação de corpo mede semelhança. Ela não identifica pessoas.
 

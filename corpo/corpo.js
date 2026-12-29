@@ -22,20 +22,40 @@ function criarCorpo() {
   }
   // Três linhas do tronco: peito (abaixo da axila), cintura (o ponto mais estreito) e quadril (o mais largo)
   function linhas(c) {
-    const l = c.larg, r = {}; if (!l) return r;
+    const l = c.larg || [], r = {};
     const pega = (i, j, qual) => { const v = l.slice(i, j).map((x, k) => [x, i + k]).filter(x => x[0]).sort((x, y) => x[0] - y[0]); return v.length ? v[qual === 'meio' ? v.length >> 1 : qual === 'menor' ? 0 : v.length - 1] : null; };
-    for (const [n, i, j, q] of [['peito', 1, 4, 'meio'], ['cintura', 3, 7, 'menor'], ['quadris', 7, abertas(c) ? 9 : 11, 'maior']]) { const m = pega(i, j, q); if (m) r[n] = { v: m[0] * (c.aj?.[n] ?? 1), i: m[1] }; }
+    for (const [n, i, j, q] of [['peito', 1, 4, 'meio'], ['cintura', 3, 7, 'menor'], ['quadris', 7, abertas(c) ? 9 : 11, 'maior']]) { const m = pega(i, j, q); if (m) r[n] = { v: m[0], i: m[1] }; }
+    // linha posicionada à mão vale mais que a medida automática
+    for (const [n, [a, b]] of Object.entries(c.man || {})) r[n] = { v: Math.hypot(a[0] - b[0], a[1] - b[1]) * (c.enc || 1) / ossos(c.p2, c.vis)[8].l2, mao: true };
+    return r;
+  }
+  // Só vale medir quem está com o tronco livre. Devolve o que atrapalha; lista vazia = medida confiável.
+  function problemas(c) {
+    const r = [], P = c.p2, L = linhas(c), o = ossos(P, c.vis)[8], T = o.l2, u = [-o.v[0] / T, -o.v[1] / T], mx = media(P, [11, 12], 'x'), my = media(P, [11, 12], 'y');
+    if (Object.keys(L).length < 3) return ['linhas']; if (Object.keys(c.man || {}).length) return []; // a pessoa conferiu
+    // braço ou mão na frente do tronco, entre o peito e o quadril
+    const frente = [[13, 15], [14, 16], [11, 13], [12, 14]].some(([a, b], n) => c.vis[a] > 0.3 && c.vis[b] > 0.3 && [0, 0.25, 0.5, 0.75, 1].some(t => {
+      if (n > 1 && t < 0.5) return false; const x = P[a].x + (P[b].x - P[a].x) * t - mx, y = P[a].y + (P[b].y - P[a].y) * t - my, h = (x * u[0] + y * u[1]) / T, l = Math.abs(-x * u[1] + y * u[0]) / T; return h > 0.2 && h < 1.1 && l < 0.2; }));
+    // manga ou braço encostado: a ponta da linha cai em cima do braço
+    const colado = tracos(c).some(t => [t.a, t.b].some(q => [[11, 13], [13, 15], [12, 14], [14, 16]].some(([a, b]) => c.vis[a] > 0.3 && c.vis[b] > 0.3 && noSegmento(q[0], q[1], P[a], P[b]) < 0.2 * T)));
+    if (frente || colado) r.push('braço');
+    if (Object.values(L).some(x => !c.dois?.[x.i])) r.push('borda');
+    // sentado, agachado ou perna aberta: a coxa sai da direção do tronco
+    const t3 = ossos(c.p3, c.vis)[8].v, tn = Math.hypot(...t3); if ([[23, 25], [24, 26]].some(([q, j]) => { if (c.vis[j] < 0.5) return false; const v = ['x', 'y', 'z'].map(k => c.p3[j][k] - c.p3[q][k]); return -v.reduce((s, x, i) => s + x * t3[i], 0) / (tn * Math.hypot(...v)) < 0.77; })) r.push('perna');
+    if (Math.abs(Math.sin(lado(c) * Math.PI / 180)) > 0.57) r.push('lado');
+    const l = c.larg.slice(1, 11).filter(x => x); if (l.some((x, i) => i && Math.abs(Math.log(x / l[i - 1])) > 0.3)) r.push('degrau');
     return r;
   }
   // Onde desenhar cada linha, nas coordenadas da foto
   function tracos(c) {
     const o = ossos(c.p2, c.vis)[8], T = o.l2, ux = -o.v[0] / T, uy = -o.v[1] / T, x0 = media(c.p2, [11, 12], 'x'), y0 = media(c.p2, [11, 12], 'y');
-    return Object.entries(linhas(c)).map(([nome, { v, i }]) => { const t = ALTURAS[i] * T, m = (c.lin?.[i] || 0) * T, z = v * T / (c.enc || 1) / 2, x = x0 + ux * t, y = y0 + uy * t; return { nome, a: [x - uy * (m - z), y + ux * (m - z)], b: [x - uy * (m + z), y + ux * (m + z)] }; });
+    const L = linhas(c), chute = { peito: [2, 0.62], cintura: [5, 0.52], quadris: [9, 0.68] }; // sem medida: posição provável, só para a pessoa arrastar
+    return Object.keys(chute).map(nome => { if (c.man?.[nome]) return { nome, a: c.man[nome][0], b: c.man[nome][1] }; const solta = !L[nome], { v, i } = L[nome] || { i: chute[nome][0], v: chute[nome][1] }; const t = ALTURAS[i] * T, m = (c.lin?.[i] || 0) * T, z = v * T / (c.enc || 1) / 2, x = x0 + ux * t, y = y0 + uy * t; return { nome, solta, a: [x - uy * (m - z), y + ux * (m - z)], b: [x - uy * (m + z), y + ux * (m + z)] }; });
   }
   // Proporção: só a relação entre as partes. Tamanho, distância da câmera e corpo maior ou menor por igual não contam.
   const RELACOES = [['peito/quadril', 'peito', 'quadris', 2], ['peito/cintura', 'peito', 'cintura', 1], ['cintura/quadril', 'cintura', 'quadris', 1]];
   function comparar(a, b) {
-    const dif = ((lado(a) - lado(b)) % 180 + 270) % 180 - 90; if (!a.larg || !b.larg || !(Math.abs(dif) <= 30)) return null; // largura só se compara na mesma vista
+    const dif = ((lado(a) - lado(b)) % 180 + 270) % 180 - 90; if (!(Math.abs(dif) <= 30)) return null; // largura só se compara na mesma vista
     const A = linhas(a), B = linhas(b), partes = []; let s = 0, p = 0;
     for (const [n, x, y, w] of RELACOES) { const ok = A[x] && A[y] && B[x] && B[y], d = ok ? Math.log(B[x].v / B[y].v) - Math.log(A[x].v / A[y].v) : null; if (ok) partes.push([n, Math.exp(d) - 1]); s += w * (ok ? Math.min(0.4, Math.abs(d)) : 0.12) ** 2; p += w; }
     if (partes[0]?.[0] !== 'peito/quadril') return null;
@@ -44,7 +64,7 @@ function criarCorpo() {
   }
   // Junta duas medidas da mesma pessoa (normal e espelhada). 'inst' = quanto elas discordam entre si.
   function unir(a, b) {
-    if (!a.larg || !b.larg) return a.larg ? { ...a, inst: 0.06 } : { ...a, larg: b.larg, lin: b.lin, enc: b.enc, inst: 0.06 };
+    if (!a.larg || !b.larg) return a.larg ? { ...a, inst: 0.06 } : { ...a, larg: b.larg, lin: b.lin, enc: b.enc, dois: b.dois, inst: 0.06 };
     let s = 0, n = 0; const larg = a.larg.map((x, i) => { const y = b.larg[i]; if (x && y) { if (i < 11) { s += Math.log(x / y) ** 2; n++; } return Math.sqrt(x * y); } return x || y || null; });
     return { ...a, larg, lin: a.lin.map((x, i) => x == null ? b.lin[i] : b.lin[i] == null ? x : (x + b.lin[i]) / 2), inst: n ? Math.sqrt(s / n) : 0.06 };
   }
@@ -57,7 +77,8 @@ function criarCorpo() {
     const em = (x, y) => { const i = Math.round(y * mh / h), j = Math.round(x * mw / w); return i >= 0 && j >= 0 && i < mh && j < mw && masc[i * mw + j] >= 0.5; };
     const bracos = [[11, 13], [13, 15], [12, 14], [14, 16], [15, 19], [16, 20]].filter(s => s.every(i => vis[i] >= 0.3));
     const anda = (cx, cy, nx, ny, max, outros) => { let d = 0; while (d < max && em(cx + nx * d, cy + ny * d)) d += 0.5; if (d >= max) return null; const x = cx + nx * d, y = cy + ny * d; if (x < 2 || y < 2 || x > w - 3 || y > h - 3) return null; return outros.some(([a, b]) => noSegmento(x, y, p2[a], p2[b]) < 0.13 * T) ? null : d; };
-    const mede = (cx, cy, nx, ny, max, outros) => { if (!em(cx, cy)) { lin.push(null); return null; } const e = anda(cx, cy, -nx, -ny, max, outros), f = anda(cx, cy, nx, ny, max, outros); lin.push(e == null || f == null ? 0 : (f - e) / 2 / T); return e == null && f == null ? null : (e == null ? 2 * f : f == null ? 2 * e : e + f) / R; };
+    const mede = (cx, cy, nx, ny, max, outros) => { if (!em(cx, cy)) { lin.push(null); dois.push(false); return null; } const e = anda(cx, cy, -nx, -ny, max, outros), f = anda(cx, cy, nx, ny, max, outros); lin.push(e == null || f == null ? 0 : (f - e) / 2 / T); dois.push(e != null && f != null); return e == null && f == null ? null : (e == null ? 2 * f : f == null ? 2 * e : e + f) / R; };
+    const dois = []; // a borda apareceu dos dois lados, sem braço encostado
     const lin = []; // quanto o meio do corpo sai do eixo em cada altura
     const cru = ALTURAS.map(t => mede(x0 + ux * T * t, y0 + uy * T * t, -uy, ux, T * 0.8, t > 0.3 ? bracos : bracos.filter(s => s[0] > 12)));
     // mediana de 3 alturas vizinhas: um degrau isolado (axila, dobra da roupa) não vira medida
@@ -77,7 +98,7 @@ function criarCorpo() {
     for (const i of [15, 16]) if (l[i] > 0.25 && !l[i - 2]) l[i] = null;
     for (const [a, b] of [[15, 13], [16, 14]]) if (l[a] && l[b] && l[a] > 0.95 * l[b]) l[a] = null;
     for (const i of [11, 13, 15, 17]) if (l[i] && l[i + 1] && Math.abs(Math.log(l[i] / l[i + 1])) > 0.35) l[l[i] > l[i + 1] ? i : i + 1] = null;
-    return { larg: l, lin, enc };
+    return { larg: l, lin, enc, dois };
   }
   function montar(lm, wl, masc, mw, mh, w, h) {
     const p2 = lm.map(p => ({ x: p.x * w, y: p.y * h, z: 0 })), p3 = wl.map(p => ({ x: p.x, y: p.y, z: p.z }));
@@ -85,6 +106,6 @@ function criarCorpo() {
     const vs = p2.filter((_, i) => vis[i] > 0.5), xs = vs.map(p => p.x), ys = vs.map(p => p.y);
     return { p2, p3, vis, larg: null, ...(masc ? larguras(p2, p3, vis, masc, mw, mh, w, h) : null), caixa: vs.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : [0, 0, 0, 0] };
   }
-  return { AJUSTE, comparar, linhas, tracos, unir, montar, espelhar };
+  return { AJUSTE, comparar, problemas, linhas, tracos, unir, montar, espelhar };
 }
 if (typeof module !== 'undefined') module.exports = criarCorpo;
