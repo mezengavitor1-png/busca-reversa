@@ -1,17 +1,19 @@
 // Compara dois corpos: pose (ângulo dos membros) e proporções (medidas relativas). Não identifica pessoas.
 // Entrada: 33 pontos 2D em pixels, 33 pontos 3D em metros (x direita, y para baixo, z para longe) e larguras da silhueta.
 function criarCorpo() {
-  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.12, corpoOk: 0.25 };
+  const AJUSTE = { visivel: 0.5, minOssos: 6, poseBoa: 15, poseOk: 28, corpoBom: 0.08, corpoOk: 0.15, piorBom: 0.15, piorOk: 0.28, minNiveis: 5 };
   const PAR = [0, 4, 5, 6, 1, 2, 3, 8, 7, 10, 9]; for (let i = 11; i < 33; i += 2) PAR.push(i + 1, i);
   // [de, até]; cada ponta pode ser a média de dois pontos
   const OSSOS = [[[11], [13]], [[13], [15]], [[12], [14]], [[14], [16]], [[23], [25]], [[25], [27]], [[24], [26]], [[26], [28]], [[23, 24], [11, 12]], [[11], [12]], [[23], [24]], [[11, 12], [7, 8]]];
   const MEDIDAS = { ombros: [9], quadril: [10], tronco: [8], braço: [0, 2], antebraço: [1, 3], coxa: [4, 6], canela: [5, 7] };
-  const NIVEIS = ['peito', 'cintura', 'quadris'];
+  // Contorno medido em 11 alturas, dos ombros (0) ao quadril (1) e pouco abaixo, mais o meio das coxas
+  const ALTURAS = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05, 1.15];
+  const FAIXAS = { peito: [0, 3], cintura: [3, 7], quadris: [7, 11], coxas: [11, 13] };
   const media = (P, ids, k) => ids.reduce((s, i) => s + (P[i][k] || 0), 0) / ids.length;
   function ossos(P, vis) {
     return OSSOS.map(([a, b]) => { const v = ['x', 'y', 'z'].map(k => media(P, b, k) - media(P, a, k)); return { v, l2: Math.hypot(v[0], v[1]), l3: Math.hypot(...v), ok: Math.min(...a.concat(b).map(i => vis[i])) >= AJUSTE.visivel }; });
   }
-  function espelhar(c) { const t = P => PAR.map(i => ({ ...P[i], x: -P[i].x })); return { p2: t(c.p2), p3: t(c.p3), vis: PAR.map(i => c.vis[i]), larg: c.larg }; }
+  function espelhar(c) { const t = P => PAR.map(i => ({ ...P[i], x: -P[i].x })); return { p2: t(c.p2), p3: t(c.p3), vis: PAR.map(i => c.vis[i]), larg: c.larg && [...c.larg.slice(0, 11), c.larg[12], c.larg[11]] }; }
   const grau = c => Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
   // média quadrática: um braço no lugar errado pesa, não se dilui
   function pose(a, b) {
@@ -37,38 +39,48 @@ function criarCorpo() {
     for (const [n, ids] of Object.entries(MEDIDAS)) { const ok = ids.filter(i => A[i].ok && B[i].ok); if (ok.length) par.push([n, ok.reduce((s, i) => s + A[i].l3, 0), ok.reduce((s, i) => s + B[i].l3, 0)]); }
     if (par.length < 3) return null;
     const m = k => par.reduce((s, p) => s + Math.log(p[k]), 0) / par.length, ma = m(1), mb = m(2);
-    const d = par.map(([n, x, y]) => [n, (Math.log(y) - mb) - (Math.log(x) - ma), 1]);
-    // largura da silhueta só é comparável quando os dois corpos estão de frente para o mesmo lado
-    const dif = ((lado(a) - lado(b)) % 180 + 270) % 180 - 90;
-    if (Math.abs(dif) <= 30) a.larg?.forEach((x, i) => { const y = b.larg?.[i]; if (x && y) d.push([NIVEIS[i], Math.log(y / x), 1.5]); });
-    // poucas medidas = menos certeza: aumenta o erro em vez de fingir precisão
-    const folga = d.length < 6 ? 1 + (6 - d.length) * 0.15 : 1;
-    return { erro: folga * Math.sqrt(d.reduce((s, x) => s + x[2] * x[1] ** 2, 0) / d.reduce((s, x) => s + x[2], 0)), partes: d.map(([n, v]) => [n, Math.exp(v) - 1]) };
+    const os = par.map(([n, x, y]) => [n, (Math.log(y) - mb) - (Math.log(x) - ma)]);
+    // o detector de esqueleto "adivinha" ossos perto da média das pessoas: serve de apoio, não de prova
+    const so = os.filter(x => x[0] !== 'antebraço'), eOsso = Math.sqrt(so.reduce((s, x) => s + x[1] ** 2, 0) / so.length);
+    const partes = os.map(([n, v]) => [n, Math.exp(v) - 1]), dif = ((lado(a) - lado(b)) % 180 + 270) % 180 - 90;
+    const cm = a.larg && b.larg && Math.abs(dif) <= 30 ? a.larg.map((x, i) => x && b.larg[i] ? Math.log(b.larg[i] / x) : null) : [], us = cm.filter((v, i) => v != null && i < 11);
+    if (us.length < AJUSTE.minNiveis) return { erro: Math.max(0.16, eOsso * 1.5), silhueta: false, partes };
+    // largura = mais magro ou mais largo no todo; forma = curva do contorno (cintura em relação a peito e quadril)
+    const largura = us.reduce((s, v) => s + v, 0) / us.length, forma = Math.sqrt(us.reduce((s, v) => s + (v - largura) ** 2, 0) / us.length); let pior = 0;
+    for (const [n, [i, j]] of Object.entries(FAIXAS)) { const v = cm.slice(i, j).filter(x => x != null); if (!v.length) continue; const t = v.reduce((s, x) => s + x, 0) / v.length; partes.push([n, Math.exp(t) - 1]); if (n !== 'coxas') pior = Math.max(pior, Math.abs(t)); }
+    return { erro: Math.sqrt(0.55 * (1.4 * forma) ** 2 + 0.3 * largura ** 2 + 0.15 * eOsso ** 2), silhueta: true, forma, largura, pior, partes };
   }
   function comparar(a, b, peso = 0.5) {
     const foco = peso > 0.6 ? 'corpo' : peso < 0.4 ? 'pose' : 'ambos';
     let melhor = null;
     for (const esp of [false, true]) {
       const q = esp ? espelhar(a) : a, p = pose(q, b); if (!p) continue;
-      const c = proporcoes(q, b), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.3) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
-      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
+      const c = proporcoes(q, b), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.2) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc * (c.silhueta ? 1 : 0.5) : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
+      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, silhueta: !!c?.silhueta, pior: c?.pior ?? null, forma: c?.forma ?? null, largura: c?.largura ?? null, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
     }
     if (melhor) { const m = melhor, A = AJUSTE; // só cobra aquilo que a pessoa pediu para comparar
-      const P = foco === 'corpo' ? 2 : m.pose <= A.poseBoa ? 2 : m.pose <= A.poseOk ? 1 : 0, K = foco === 'pose' ? 2 : m.corpo == null ? (foco === 'corpo' ? 0 : 1) : m.corpo <= A.corpoBom ? 2 : m.corpo <= A.corpoOk ? 1 : 0;
+      const P = foco === 'corpo' ? 2 : m.pose <= A.poseBoa ? 2 : m.pose <= A.poseOk ? 1 : 0, K = foco === 'pose' ? 2 : m.corpo == null ? (foco === 'corpo' ? 0 : 1) : !m.silhueta ? (foco === 'corpo' ? 0 : 1) : m.corpo <= A.corpoBom && m.pior <= A.piorBom ? 2 : m.corpo <= A.corpoOk && m.pior <= A.piorOk ? 1 : 0;
       m.nivel = Math.min(P, K); m.foco = foco; }
     return melhor;
   }
-  // Larguras da silhueta em 3 alturas do tronco, divididas pelo comprimento do tronco
+  function noSegmento(x, y, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a.x - t * dx, y - a.y - t * dy); }
+  // Larguras da silhueta divididas pelo comprimento real do tronco. Lado coberto pelo braço usa o outro lado.
   function larguras(p2, p3, vis, masc, mw, mh, w, h) {
     if ([11, 12, 23, 24].some(i => vis[i] < AJUSTE.visivel)) return null;
-    const o = ossos(p2, vis)[8], o3 = ossos(p3, vis)[8]; if (o3.l2 / o3.l3 < 0.7 || o.l2 < 12) return null; // tronco inclinado para a câmera
-    const T = o.l2, ux = -o.v[0] / T, uy = -o.v[1] / T, x0 = media(p2, [11, 12], 'x'), y0 = media(p2, [11, 12], 'y');
-    const em = (x, y) => { const i = Math.round(y * mh / h), j = Math.round(x * mw / w); return i >= 0 && j >= 0 && i < mh && j < mw ? masc[i * mw + j] : 0; };
-    return [0.3, 0.65, 1].map(t => {
-      const cx = x0 + ux * T * t, cy = y0 + uy * T * t; if (em(cx, cy) < 0.5) return null; let l = 0;
-      for (const s of [-1, 1]) { let d = 0; while (d < T * 0.7 && em(cx - uy * d * s, cy + ux * d * s) >= 0.5) d += 0.5; if (d >= T * 0.7) return null; l += d; } // braço colado: não dá para medir
-      return l / T;
-    });
+    const o = ossos(p2, vis)[8], o3 = ossos(p3, vis)[8], enc = o3.l2 / o3.l3; if (enc < 0.7 || o.l2 < 12) return null; // tronco inclinado para a câmera
+    const T = o.l2, R = T / enc, ux = -o.v[0] / T, uy = -o.v[1] / T, x0 = media(p2, [11, 12], 'x'), y0 = media(p2, [11, 12], 'y');
+    const em = (x, y) => { const i = Math.round(y * mh / h), j = Math.round(x * mw / w); return i >= 0 && j >= 0 && i < mh && j < mw && masc[i * mw + j] >= 0.5; };
+    const bracos = [[11, 13], [13, 15], [12, 14], [14, 16], [15, 19], [16, 20]].filter(s => s.every(i => vis[i] >= 0.3));
+    const anda = (cx, cy, nx, ny, max, outros) => { let d = 0; while (d < max && em(cx + nx * d, cy + ny * d)) d += 0.5; if (d >= max) return null; const x = cx + nx * d, y = cy + ny * d; if (x < 2 || y < 2 || x > w - 3 || y > h - 3) return null; return outros.some(([a, b]) => noSegmento(x, y, p2[a], p2[b]) < 0.13 * T) ? null : d; };
+    const mede = (cx, cy, nx, ny, max, outros) => { if (!em(cx, cy)) return null; const e = anda(cx, cy, -nx, -ny, max, outros), f = anda(cx, cy, nx, ny, max, outros); return e == null && f == null ? null : (e == null ? 2 * f : f == null ? 2 * e : e + f) / R; };
+    const cru = ALTURAS.map(t => mede(x0 + ux * T * t, y0 + uy * T * t, -uy, ux, T * 0.8, t > 0.3 ? bracos : bracos.filter(s => s[0] > 12)));
+    // mediana de 3 alturas vizinhas: um degrau isolado (axila, dobra da roupa) não vira medida
+    const l = cru.map((v, i) => { if (v == null) return null; const z = [cru[i - 1], v, cru[i + 1]].filter(x => x != null).sort((a, b) => a - b); return z.length === 3 ? z[1] : v; });
+    for (const [q, j, oq, oj] of [[23, 25, 24, 26], [24, 26, 23, 25]]) {
+      if (vis[j] < AJUSTE.visivel) { l.push(null); continue; } const dx = p2[j].x - p2[q].x, dy = p2[j].y - p2[q].y, n = Math.hypot(dx, dy) || 1;
+      l.push(n < 0.4 * T ? null : mede(p2[q].x + dx * 0.5, p2[q].y + dy * 0.5, -dy / n, dx / n, T * 0.5, bracos.concat(vis[oj] >= 0.5 ? [[oq, oj]] : [])));
+    }
+    return l;
   }
   function montar(lm, wl, masc, mw, mh, w, h) {
     const p2 = lm.map(p => ({ x: p.x * w, y: p.y * h, z: 0 })), p3 = wl.map(p => ({ x: p.x, y: p.y, z: p.z }));

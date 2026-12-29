@@ -91,10 +91,11 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
+<p class="f" id="versao">Versão 4</p>
 </main>
-<script src="motor.js"></script>
-<script src="corpo/corpo.js"></script>
-<script src="fontes.js"></script>
+<script src="motor.js?v=4"></script>
+<script src="corpo/corpo.js?v=4"></script>
+<script src="fontes.js?v=4"></script>
 <script>
 {
 const $ = i => document.getElementById(i), LADO = 640, M = criarMotor();
@@ -218,8 +219,8 @@ $('dica').oninput = e => { try { sessionStorage.setItem('br-dica', e.target.valu
 
 // ---------- busca ----------
 let achados = [], notas = [], buscaN = 0, atual = null;
-try { notas = JSON.parse(localStorage.getItem('br-notas') || '[]'); $('falta').value = localStorage.getItem('br-falta') || ''; } catch (e) {}
-const salvar = () => { try { localStorage.setItem('br-notas', JSON.stringify(notas)); localStorage.setItem('br-falta', $('falta').value); } catch (e) {} $('cont').textContent = notas.length ? `${notas.length} avaliações guardadas` : ''; };
+try { notas = JSON.parse(localStorage.getItem('br-notas-4') || '[]'); $('falta').value = localStorage.getItem('br-falta-4') || ''; } catch (e) {}
+const salvar = () => { try { localStorage.setItem('br-notas-4', JSON.stringify(notas)); localStorage.setItem('br-falta-4', $('falta').value); } catch (e) {} $('cont').textContent = notas.length ? `${notas.length} avaliações guardadas` : ''; };
 $('falta').oninput = salvar;
 const lerQuadro = async q => pixels(await abrirImg(q.blob), q.w, q.h);
 
@@ -302,6 +303,14 @@ async function corpoDaBusca() {
   return m.c;
 }
 let diag = null;
+// Pessoa pequena no quadro: corta em volta, amplia e mede de novo
+async function ampliar(f, b) {
+  const [l, t, r, e] = b.caixa, m = 0.3 * Math.max(r - l, e - t), x = Math.max(0, l - m), y = Math.max(0, t - m), w = Math.min(f.w, r + m) - x, h = Math.min(f.h, e + m) - y, k = Math.min(4, 800 / Math.max(w, h));
+  const c = el('canvas', { width: Math.max(16, w * k), height: Math.max(16, h * k) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(f.c, x, y, w, h, 0, 0, c.width, c.height);
+  const cx = (l + r) / 2, cy = (t + e) / 2, volta = (await corpos(c)).map(n => ({ ...n, p2: n.p2.map(p => ({ x: x + p.x / k, y: y + p.y / k, z: 0 })), caixa: [x + n.caixa[0] / k, y + n.caixa[1] / k, x + n.caixa[2] / k, y + n.caixa[3] / k] }));
+  const n = volta.sort((p, q) => Math.hypot((p.caixa[0] + p.caixa[2]) / 2 - cx, (p.caixa[1] + p.caixa[3]) / 2 - cy) - Math.hypot((q.caixa[0] + q.caixa[2]) / 2 - cx, (q.caixa[1] + q.caixa[3]) / 2 - cy))[0];
+  return n && Math.abs((n.caixa[0] + n.caixa[2]) / 2 - cx) < (r - l) / 2 + 5 ? n : null;
+}
 async function procurarCorpo() {
   travar(true); $('res').hidden = true; const t0 = performance.now();
   try {
@@ -314,10 +323,15 @@ async function procurarCorpo() {
       for (const b of q.corpos) { const r = C.comparar(alvoCorpo, b, peso); if (!r || (r.foco === 'corpo' && r.corpo == null)) continue; comparaveis++; const m = q.midia, a = porM.get(m), n = { ...r, q, t: q.t, b, corpoModo: true, outros: a?.outros || [] }; if (q.t != null) n.outros.push([r.nota, q.t]); if (!a || r.nota > a.nota) porM.set(m, n); }
       $('prog').value = (i + 1) / quadros.length; if (i % 3 === 0) { msg(`Lendo a pose: ${i + 1} de ${quadros.length}`); await new Promise(r => setTimeout(r)); }
     }
-    achados = [...porM.values()].sort((a, b) => b.nivel - a.nivel || b.nota - a.nota); { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.min(40, Math.max(bons, 12))); }
+    const ordem = (a, b) => b.nivel - a.nivel || b.nota - a.nota; achados = [...porM.values()].sort(ordem);
+    for (const [i, a] of achados.slice(0, 24).entries()) {
+      const k = a.b.caixa; if (a.b.zoom || k[3] - k[1] > 0.6 * a.q.h) continue; msg(`Medindo de perto: ${i + 1}`); await new Promise(r => setTimeout(r));
+      const n = await ampliar(await lerQuadro(a.q), a.b); a.b.zoom = true; if (!n) continue; n.zoom = true; const r = C.comparar(alvoCorpo, n, peso); if (r && r.ossos >= a.ossos - 1) { a.q.corpos[a.q.corpos.indexOf(a.b)] = n; Object.assign(a, r, { b: n }); }
+    }
+    achados.sort(ordem); { const bons = achados.filter(a => a.nivel).length; achados = achados.slice(0, Math.min(40, Math.max(bons, 12))); }
     Object.assign(diag, { peso, gente, comparaveis, busca: { w: fonte.width, h: fonte.height, partesVisiveis: alvoCorpo.vis.slice(11, 29).filter(v => v >= 0.5).length, larguras: alvoCorpo.larg?.map(v => v && +v.toFixed(2)) ?? null }, melhores: achados.slice(0, 8).map(a => [Math.round(a.pose), a.corpo && +a.corpo.toFixed(2), a.nivel]) });
     for (const a of achados) { a.quadro = await lerQuadro(a.q); a.outros = [...new Set(a.outros.filter(o => o[1] !== a.t).sort((x, y) => y[0] - x[0]).map(o => o[1]))]; }
-    pintarCorpo(Q, gente); msg(`${comparaveis} de ${gente} pessoas puderam ser comparadas, em ${num((performance.now() - t0) / 1000)} s.` + (alvoCorpo.vis[23] < 0.5 || alvoCorpo.vis[24] < 0.5 ? ' No seu frame o quadril não aparece bem, então a medida do corpo fica fraca.' : ''));
+    pintarCorpo(Q, gente); msg(`${comparaveis} de ${gente} pessoas puderam ser comparadas, em ${num((performance.now() - t0) / 1000)} s.` + ((alvoCorpo.larg || []).slice(0, 11).filter(v => v).length < C.AJUSTE.minNiveis ? ' No seu frame não deu para medir o contorno do tronco. Prefira um frame de frente, com o quadril visível e os braços afastados.' : ''));
   } catch (e) { console.error(e); msg('A busca parou: ' + e.message); }
   travar(false);
 }
@@ -335,20 +349,20 @@ function abrirCorpo(a, rolar) {
   const { w, h } = a.q, k = a.b.caixa, f = 0.25 * Math.max(k[2] - k[0], k[3] - k[1]) + 10, x0 = Math.max(0, k[0] - f), y0 = Math.max(0, k[1] - f), x1 = Math.min(w, k[2] + f), y1 = Math.min(h, k[3] + f), e = Math.min(6, 1100 / Math.max(x1 - x0, y1 - y0)), c = $('cg'), x = c.getContext('2d');
   c.width = (x1 - x0) * e; c.height = (y1 - y0) * e; x.setTransform(e, 0, 0, e, -x0 * e, -y0 * e); desenharCorpo(x, a); x.setTransform(1, 0, 0, 1, 0, 0);
   const pior = a.partes.slice().sort((m, n) => Math.abs(n[1]) - Math.abs(m[1]))[0];
-  $('nums').replaceChildren(...[['Diferença da pose', num(a.pose, 0) + '°'], ['Diferença das proporções', a.corpo == null ? 'Sem medida' : num(a.corpo * 100, 0) + '%'], ['Onde mais difere', pior ? `${pior[0]} ${pior[1] > 0 ? '+' : ''}${num(pior[1] * 100, 0)}%` : 'Sem medida'], ['Partes comparadas', `${a.ossos} de 12`], ['Vista de', a.vista === 'mesma' ? 'Mesmo ângulo' : 'Outro ângulo'], ['Espelhada', a.espelhado ? 'Sim' : 'Não']].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+  $('nums').replaceChildren(...[['Diferença da pose', num(a.pose, 0) + '°'], ['Diferença das proporções', a.corpo == null ? 'Sem medida' : num(a.corpo * 100, 0) + '%'], ['Onde mais difere', pior ? `${pior[0]} ${pior[1] > 0 ? '+' : ''}${num(pior[1] * 100, 0)}%` : 'Sem medida'], ['Contorno do corpo', a.silhueta ? 'Medido' : 'Não deu'], ['Vista de', a.vista === 'mesma' ? 'Mesmo ângulo' : 'Outro ângulo'], ['Espelhada', a.espelhado ? 'Sim' : 'Não']].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
   if (rolar) $('grande').scrollIntoView({ block: 'start' });
 }
-const PERTO = ['Os mais próximos', 'Nenhum destes bateu de verdade. São só os que chegaram mais perto.'];
+const PERTO = ['Os mais próximos', 'Não bateram de verdade, ou não deu para medir o contorno. São só os que chegaram mais perto.'];
 const TIT = {
   ambos: [PERTO, ['Parecido no geral', 'A pose ou as proporções têm diferença visível.'], ['Mesma pose e corpo parecido', 'Membros nos mesmos ângulos e medidas relativas próximas.']],
-  corpo: [PERTO, ['Proporções próximas', 'Há diferença visível em alguma medida. A pose não conta.'], ['Corpo parecido', 'Medidas relativas próximas. A pose não conta.']],
+  corpo: [PERTO, ['Proporções próximas', 'Há diferença visível em alguma medida. A pose não conta.'], ['Corpo parecido', 'Peito, cintura e quadril com contorno próximo. A pose não conta.']],
   pose: [PERTO, ['Pose próxima', 'Algum membro está em outro ângulo. O corpo não conta.'], ['Mesma pose', 'Membros nos mesmos ângulos. O corpo não conta.']]
 };
 function pintarCorpo(alvo, gente) {
   const S = $('secs'), run = Date.now().toString(36), r = v => v == null ? null : +(+v).toFixed(3); S.textContent = ''; $('res').hidden = false; $('grande').hidden = true;
   const cartao = a => {
     const c = el('canvas', { width: a.q.w, height: a.q.h }); desenharCorpo(c.getContext('2d'), a); const b = el('button', {}, c); b.setAttribute('aria-label', 'Abrir ' + a.q.midia.nome); b.onclick = () => abrirCorpo(a, true);
-    const med = { tipo: 'corpo', nivel: a.nivel, pose: r(a.pose), corpo: r(a.corpo), giro: a.giro, vista: a.vista, ossos: a.ossos, espelho: a.espelhado, partes: a.partes.map(p => [p[0], r(p[1])]), peso: $('peso').value / 100, web: !!a.q.midia.web, video: a.q.midia.video };
+    const med = { tipo: 'corpo', nivel: a.nivel, pose: r(a.pose), corpo: r(a.corpo), silhueta: a.silhueta, forma: r(a.forma), largura: r(a.largura), pior: r(a.pior), foco: a.foco, giro: a.giro, vista: a.vista, ossos: a.ossos, espelho: a.espelhado, partes: a.partes.map(p => [p[0], r(p[1])]), peso: $('peso').value / 100, web: !!a.q.midia.web, video: a.q.midia.video };
     const i = el('article', { className: 'item' }, b, el('span', {}, a.q.midia.web ? liga(a.q.midia.pagina, a.q.midia.nome) : lugar(a)), el('span', { className: 'f', textContent: `Pose ${num(a.pose, 0)}° · corpo ${a.corpo == null ? 'sem medida' : num(a.corpo * 100, 0) + '%'}` + (a.outros.length ? ` · também em ${a.outros.slice(0, 3).map(relogio).join(', ')}` : '') }),
       el('div', { className: 'acoes' }, ...avaliar({ chave: run + '-' + a.q.midia.n, ...med }, [['Certo', 'certo'], ['Pose diferente', 'pose'], ['Corpo diferente', 'corpo']]))); i.a = a; return i;
   };
@@ -497,7 +511,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v3\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v4\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
