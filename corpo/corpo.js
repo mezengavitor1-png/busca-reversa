@@ -55,7 +55,7 @@ function criarCorpo() {
     const membros = nm ? Math.sqrt(sm / nm) : 0;
     const inst = b.inst || 0; // incerteza só da pessoa achada: a do frame buscado é igual para todos e não separa ninguém
     const alvos = foco.map(n => partes.find(p => p[0] === n)).map(p => p ? Math.log(1 + p[1]) : null), falta = alvos.includes(null), extra = alvos.length ? alvos.reduce((s, t) => s + (t ?? 0.15) ** 2, 0) / alvos.length : 0; // dimensões escolhidas pela pessoa
-    return { inst, niveis: us.length, erro: Math.sqrt((0.5 * inst) ** 2 + 0.55 * (1.4 * forma) ** 2 + 0.3 * largura ** 2 + 0.15 * eOsso ** 2 + 0.15 * membros ** 2 + 0.6 * extra), membros, semPernas: !grosso(a.larg, MEMBROS.coxas), focoOk: !falta && alvos.every(t => Math.abs(t) <= AJUSTE.focoMax), silhueta: true, forma, largura, pior, partes };
+    return { inst, niveis: us.length, erro: Math.sqrt((0.5 * inst) ** 2 + 0.55 * (1.4 * forma) ** 2 + 0.3 * largura ** 2 + 0.15 * eOsso ** 2 + 0.15 * membros ** 2 + 0.6 * extra), membros, semPernas: !grosso(a.larg, MEMBROS.coxas), semProva: !!grosso(a.larg, MEMBROS.coxas) && !grosso(b.larg, MEMBROS.coxas), focoOk: !falta && alvos.every(t => Math.abs(t) <= AJUSTE.focoMax), silhueta: true, forma, largura, pior, partes };
   }
   function comparar(a, b, peso = 0.5, dims = []) {
     const foco = peso > 0.6 ? 'corpo' : peso < 0.4 ? 'pose' : 'ambos';
@@ -63,7 +63,7 @@ function criarCorpo() {
     for (const esp of [false, true]) {
       const q = esp ? espelhar(a) : a, p = pose(q, b); if (!p) continue;
       const c = proporcoes(q, b, dims), sp = Math.exp(-((p.erro / 32) ** 2)), sc = c ? Math.exp(-((c.erro / 0.2) ** 2)) : 0.4, nota = foco === 'corpo' ? (c ? sc * (c.silhueta ? 1 : 0.5) : 0) : foco === 'pose' ? sp : sp ** (1 - peso) * sc ** peso;
-      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, focoOk: c?.focoOk !== false, silhueta: !!c?.silhueta, pior: c?.pior ?? null, inst: c?.inst ?? null, niveis: c?.niveis ?? 0, membros: c?.membros ?? null, semPernas: !!c?.semPernas, forma: c?.forma ?? null, largura: c?.largura ?? null, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
+      if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, focoOk: c?.focoOk !== false, silhueta: !!c?.silhueta, pior: c?.pior ?? null, inst: c?.inst ?? null, niveis: c?.niveis ?? 0, membros: c?.membros ?? null, semPernas: !!c?.semPernas, semProva: !!c?.semProva, forma: c?.forma ?? null, largura: c?.largura ?? null, pose: p.erro, vista: p.vista, giro: p.giro, ossos: p.ossos, corpo: c?.erro ?? null, partes: c?.partes ?? [], espelhado: esp, nivel: 0 };
     }
     if (melhor) { const m = melhor, A = AJUSTE; // só cobra aquilo que a pessoa pediu para comparar
       const P = foco === 'corpo' ? 2 : m.pose <= A.poseBoa ? 2 : m.pose <= A.poseOk ? 1 : 0, K = foco === 'pose' ? 2 : m.corpo == null ? (foco === 'corpo' ? 0 : 1) : !m.silhueta ? (foco === 'corpo' ? 0 : 1) : m.corpo <= A.corpoBom && m.pior <= A.piorBom ? 2 : m.corpo <= A.corpoOk && m.pior <= A.piorOk ? 1 : 0;
@@ -98,6 +98,8 @@ function criarCorpo() {
       l.push(v.length < 2 ? null : v.length === 3 ? v[1] : (v[0] + v[1]) / 2);
     }
     // manga larga ou mão no corpo: antebraço quase tão grosso quanto o braço, ou um lado muito maior que o outro, não é medida do corpo
+    // axila: o braço colado ao tronco vira "peito" enorme, com um degrau logo abaixo
+    if (l[3]) { if (l[1] > 1.45 * l[3]) l[1] = null; if (l[2] > 1.3 * l[3]) l[2] = null; if (l[1] == null && l[2] == null && l[0] > 1.6 * l[3]) l[0] = null; }
     // coxa quase da largura do quadril são as duas pernas juntas ou uma saia
     const qd = Math.max(0, ...l.slice(7, 11).filter(x => x)); for (const i of [11, 12]) if (l[i] && qd && l[i] > 0.75 * qd) l[i] = null;
     for (const i of [15, 16]) if (l[i] > 0.25 && !l[i - 2]) l[i] = null;
