@@ -1,16 +1,20 @@
 // Acervos abertos consultados direto do navegador, sem conta nem chave. Procuram por ASSUNTO (texto);
 // quem decide se a cena, a pose ou o corpo batem é o nosso motor.
-function criarFontes(pedir = (...a) => fetch(...a)) {
+function criarFontes(pedir = (...a) => fetch(...a), pausa = 15000) {
   const web = u => { try { return /^https:$/.test(new URL(u).protocol); } catch (e) { return false; } };
   const texto = s => String(s || '').replace(/<[^>]*>/g, '').replace(/^File:|\.\w{3,4}$/g, '').slice(0, 160);
-  const json = async (u, p) => { const r = await pedir(u + '?' + new URLSearchParams(p), { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('resposta ' + r.status); return r.json(); };
+  const json = async (u, p) => {
+    const ir = () => pedir(u + '?' + new URLSearchParams(p), { signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer' });
+    let r = await ir(); if (r.status === 429) { await new Promise(k => setTimeout(k, pausa)); r = await ir(); } // pedidos demais: respeita, espera e tenta uma vez
+    if (!r.ok) throw new Error('resposta ' + r.status); return r.json();
+  };
   const commons = (busca, limite, leva) => json('https://commons.wikimedia.org/w/api.php', { action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: busca, gsrnamespace: 6, gsrlimit: limite, gsroffset: leva * limite, prop: 'videoinfo', viprop: 'url|mime|derivatives', viurlwidth: 640 })
     .then(j => Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index).map(p => ({ p, v: p.videoinfo?.[0] })).filter(x => x.v));
   const FONTES = {
     Openverse: async (q, leva) => { // uma página por vez: em paralelo o site recusa quem não tem conta
       const l = [];
-      for (let n = 1; n <= 3; n++) try { l.push(...(await json('https://api.openverse.org/v1/images/', { q, page: leva * 3 + n })).results || []); } catch (e) { if (n === 1) throw e; break; }
-      return l.map(x => ({ url: x.thumbnail || x.url, reserva: x.url, pagina: x.foreign_landing_url, titulo: x.title }));
+      for (let n = 1; n <= 2; n++) try { l.push(...(await json('https://api.openverse.org/v1/images/', { q, page: leva * 2 + n })).results || []); } catch (e) { if (n === 1) throw e; break; }
+      return l.map(x => ({ url: x.url || x.thumbnail, reserva: x.thumbnail, pagina: x.foreign_landing_url, titulo: x.title }));
     },
     'Wikimedia Commons': async (q, leva) => (await commons(q + ' filetype:bitmap', 50, leva)).map(({ p, v }) => ({ url: v.thumburl || v.url, pagina: v.descriptionurl, titulo: p.title })),
     'Vídeos do Commons': async (q, leva) => (await commons(q + ' filetype:video', 8, leva)).map(({ p, v }) => {
