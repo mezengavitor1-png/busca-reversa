@@ -97,6 +97,9 @@ function criarCorpo() {
       const v = [0.4, 0.55, 0.7].map(t => { const x = p2[q].x + dx * t, y = p2[q].y + dy * t; if (!em(x, y)) return null; const e = anda(x, y, dy / n, -dx / n, T * max, []), f = anda(x, y, -dy / n, dx / n, T * max, []); return e == null || f == null || Math.max(e, f) > 3 * Math.min(e, f) + 1 ? null : (e + f) / R; }).filter(x => x).sort((a, b) => a - b);
       l.push(v.length < 2 ? null : v.length === 3 ? v[1] : (v[0] + v[1]) / 2);
     }
+    // manga larga ou mão no corpo: antebraço quase tão grosso quanto o braço, ou um lado muito maior que o outro, não é medida do corpo
+    for (const [a, b] of [[15, 13], [16, 14]]) if (l[a] && l[b] && l[a] > 0.95 * l[b]) l[a] = null;
+    for (const i of [11, 13, 15, 17]) if (l[i] && l[i + 1] && Math.abs(Math.log(l[i] / l[i + 1])) > 0.35) l[l[i] > l[i + 1] ? i : i + 1] = null;
     return l;
   }
   function montar(lm, wl, masc, mw, mh, w, h) {
