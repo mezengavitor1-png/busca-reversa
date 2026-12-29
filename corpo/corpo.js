@@ -98,6 +98,9 @@ function criarCorpo() {
       l.push(v.length < 2 ? null : v.length === 3 ? v[1] : (v[0] + v[1]) / 2);
     }
     // manga larga ou mão no corpo: antebraço quase tão grosso quanto o braço, ou um lado muito maior que o outro, não é medida do corpo
+    // coxa quase da largura do quadril são as duas pernas juntas ou uma saia
+    const qd = Math.max(0, ...l.slice(7, 11).filter(x => x)); for (const i of [11, 12]) if (l[i] && qd && l[i] > 0.75 * qd) l[i] = null;
+    for (const i of [15, 16]) if (l[i] > 0.25 && !l[i - 2]) l[i] = null;
     for (const [a, b] of [[15, 13], [16, 14]]) if (l[a] && l[b] && l[a] > 0.95 * l[b]) l[a] = null;
     for (const i of [11, 13, 15, 17]) if (l[i] && l[i + 1] && Math.abs(Math.log(l[i] / l[i + 1])) > 0.35) l[l[i] > l[i + 1] ? i : i + 1] = null;
     return l;

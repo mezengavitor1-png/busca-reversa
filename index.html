@@ -93,11 +93,11 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 10</p>
+<p class="f" id="versao">Versão 11</p>
 </main>
-<script src="motor.js?v=10"></script>
-<script src="corpo/corpo.js?v=10"></script>
-<script src="fontes.js?v=10"></script>
+<script src="motor.js?v=11"></script>
+<script src="corpo/corpo.js?v=11"></script>
+<script src="fontes.js?v=11"></script>
 <script>
 {
 const $ = i => document.getElementById(i), LADO = 640, M = criarMotor();
@@ -580,7 +580,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v10\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v11\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
