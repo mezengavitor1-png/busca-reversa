@@ -95,7 +95,7 @@ a{color:var(--ink)}#pag{margin:0;padding-left:20px}#pag li{margin:6px 0;overflow
 <label for="falta">Faltou algum resultado? Diga como era (vídeo tremido, tela filmada, muito escuro…)</label><input type="text" id="falta">
 <div class="acoes"><button id="copiar">Copiar relatório</button><span id="cont" class="f"></span></div><textarea id="rel" readonly hidden rows="6" aria-label="Relatório" style="width:100%;font-size:16px"></textarea></section>
 </section>
-<p class="f" id="versao">Versão 17</p>
+<p class="f" id="versao">Versão 18</p>
 </main>
 <script src="motor.js?v=13"></script>
 <script src="corpo/corpo.js?v=17"></script>
@@ -142,8 +142,8 @@ async function ir(v, t) { t = Math.max(0, Math.min(t, (v.duration || 0) - 0.02))
 const ehVideo = f => f.type.startsWith('video') || /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(f.name);
 
 // ---------- acervo ----------
-let quadros = [], midias = 0, ocupado = false;
-const travar = b => { ocupado = b; $('vai').disabled = b || !Q || !quadros.length; $('web').disabled = $('conf').disabled = b || !Q; $('limpar').disabled = b; $('prog').hidden = !b; if (b) $('prog').value = 0; };
+let quadros = [], midias = 0, ocupado = false, medindo = null;
+const travar = b => { ocupado = b; $('vai').disabled = b || !Q || !quadros.length; $('web').disabled = $('conf').disabled = b || !Q; $('limpar').disabled = $('refaz').disabled = b; $('prog').hidden = !b; if (b) $('prog').value = 0; };
 async function guardar(src, w0, h0, midia, t) {
   const [w, h] = tam(w0, h0), p = pixels(src, w, h), m = pixels(p.c, 128, 96);
   const ap = M.aparencia(m.c.getContext('2d').getImageData(0, 0, 128, 96).data, 128, 96);
@@ -153,6 +153,7 @@ async function guardar(src, w0, h0, midia, t) {
   if (!q.pendente) return pedir(livre(), 'add', { id: q.id, g: p.g, w, h }); // no modo corpo a geometria da cena fica para quando precisar
 }
 async function adicionar(fs) {
+  fs = [...fs]; if (medindo) await medindo; // a foto acabou de ser escolhida e ainda está sendo medida
   if (ocupado || !fs.length) return;
   travar(true); if (!quadros.length) $('folha').textContent = '';
   const ruins = [], fim = []; let k = 0;
@@ -173,6 +174,7 @@ async function adicionar(fs) {
   }
   await Promise.allSettled(fim); travar(false); $('limpar').hidden = !quadros.length;
   msg(`${quadros.length} imagens prontas para a busca.` + (ruins.length ? ` Não consegui abrir: ${ruins.join(', ')}.` : ''));
+  if (Q && !Q.corpo) medirJa();
 }
 $('fa').onchange = e => { const f = [...e.target.files]; e.target.value = ''; adicionar(f); };
 $('limpar').onclick = () => { quadros = []; W.forEach(w => pedir(w, 'limpar')); $('folha').replaceChildren(el('p', { className: 'f', textContent: 'Carregue várias fotos e vídeos de uma vez.' })); $('limpar').hidden = true; $('res').hidden = $('paginas').hidden = true; travar(false); msg(''); };
@@ -188,7 +190,7 @@ function mostrarQ() {
 function montarQ() {
   const [a, b, c, d] = corte || [0, 0, 1, 1], w = fonte.width * c, h = fonte.height * d, r = el('canvas', { width: Math.max(8, w), height: Math.max(8, h) });
   r.getContext('2d').drawImage(fonte, fonte.width * a, fonte.height * b, w, h, 0, 0, r.width, r.height);
-  Q = pixels(r, ...tam(w, h)); travar(ocupado); frameN++; $('medidas').hidden = $('aviso').hidden = true;
+  Q = pixels(r, ...tam(w, h)); travar(ocupado); frameN++; $('medidas').hidden = $('aviso').hidden = true; medirJa();
 }
 function usarFonte(s, w, h) { fonte = el('canvas', { width: w, height: h }); fonte.getContext('2d').drawImage(s, 0, 0, w, h); corte = null; mostrarQ(); montarQ(); }
 async function escolherQ(f) {
@@ -274,7 +276,7 @@ $('vai').onclick = () => { $('mais4').hidden = true; $('paginas').hidden = true;
 
 // ---------- corpo parecido ----------
 const C = criarCorpo(); let modo = 'corpo', detector = null, alvoCorpo = null;
-const trocarModo = m => { modo = m; $('mCena').setAttribute('aria-pressed', m === 'cena'); $('mCorpo').setAttribute('aria-pressed', m === 'corpo'); $('conf').hidden = m !== 'corpo'; if (m !== 'corpo') { $('medidas').hidden = $('aviso').hidden = true; if (Q) mostrarQ(); } $('res').hidden = true; msg(m === 'corpo' ? 'Se houver mais de uma pessoa no frame, use "Marcar só uma parte" para escolher.' : ''); };
+const trocarModo = m => { modo = m; $('mCena').setAttribute('aria-pressed', m === 'cena'); $('mCorpo').setAttribute('aria-pressed', m === 'corpo'); $('conf').hidden = m !== 'corpo'; if (m !== 'corpo') { $('medidas').hidden = $('aviso').hidden = true; if (Q) mostrarQ(); } $('res').hidden = true; msg(m === 'corpo' ? 'Se houver mais de uma pessoa no frame, use "Marcar só uma parte" para escolher.' : ''); if (m === 'corpo' && Q) medirJa(); };
 $('mCena').onclick = () => trocarModo('cena'); $('mCorpo').onclick = () => trocarModo('corpo');
 const carregar = () => detector ??= (async () => {
   const baixar = async (u, tot, base) => { const r = await fetch(u); if (!r.ok) throw new Error('não consegui baixar o detector de corpo'); const l = r.body.getReader(), ps = []; let n = 0; for (;;) { const { done, value } = await l.read(); if (done) break; ps.push(value); n += value.length; msg(`Baixando o detector de corpo (só na primeira vez): ${Math.min(100, Math.round((base + n) / 19e4))}%`); } return new Blob(ps); };
@@ -339,7 +341,7 @@ function pintarPegas(t) {
 }
 function editavel(t) {
   let g = null; const pos = e => { const r = t.getBoundingClientRect(); return [(e.clientX - r.left) * t.width / r.width, (e.clientY - r.top) * t.height / r.height]; };
-  const perto = p => { if (!t.edita || ocupado) return null; const u = escalaTela(t), h = pegas(t).map(h => [Math.hypot(h.p[0] - p[0], h.p[1] - p[1]) + (h.q === 'm' ? 6 * u : 0), h]).sort((a, b) => a[0] - b[0])[0]; return h && h[0] < 30 * u ? h[1] : null; };
+  const perto = p => { if (!t.edita || (ocupado && t.id === 'cg')) return null; const u = escalaTela(t), h = pegas(t).map(h => [Math.hypot(h.p[0] - p[0], h.p[1] - p[1]) + (h.q === 'm' ? 6 * u : 0), h]).sort((a, b) => a[0] - b[0])[0]; return h && h[0] < 42 * u ? h[1] : null; };
   t.addEventListener('touchstart', e => { if (e.touches.length === 1 && perto(pos(e.touches[0]))) e.preventDefault(); }, { passive: false }); // fora das bolinhas a página rola normalmente
   t.addEventListener('pointerdown', e => { const p = pos(e), h = perto(p); if (!h) return; const l = C.tracos(t.edita.c).find(l => l.nome === h.nome); g = { h, p, a: l.a, b: l.b }; t.setPointerCapture(e.pointerId); });
   t.addEventListener('pointermove', e => { if (!g) return; const E = t.edita, p = pos(e), dx = (p[0] - g.p[0]) / E.k, dy = (p[1] - g.p[1]) / E.k, v = q => [q[0] + dx, q[1] + dy]; E.c.man = { ...E.c.man, [g.h.nome]: [g.h.q === 'b' ? g.a : v(g.a), g.h.q === 'a' ? g.b : v(g.b)] }; E.pinta(); });
@@ -355,7 +357,7 @@ function desenharQ() {
 }
 function mostrarMedidas() {
   const c = Q?.corpo; $('medidas').hidden = !c; if (!c) return; desenharQ(); const mexeu = Object.keys(c.man || {}).length > 0;
-  $('auto').hidden = !mexeu; $('refaz').hidden = !mexeu || !quadros.length || $('res').hidden; avisar();
+  $('auto').hidden = !mexeu; $('refaz').hidden = !mexeu || !quadros.length || !diag; avisar();
   $('legL').textContent = 'Amarela: peito. Azul: cintura. Vermelha: quadril.';
 }
 $('auto').onclick = () => { if (!ocupado && Q?.corpo) { delete Q.corpo.man; mostrarMedidas(); } };
@@ -371,10 +373,19 @@ function corpoManual() {
   const w = fonte.width, h = fonte.height, z = () => Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0 })), p2 = z(), T = h / 4; for (const [i, sx, y] of [[11, 1, 0], [12, -1, 0], [23, 1, 1], [24, -1, 1]]) p2[i] = { x: w / 2 + sx * T * 0.3, y: h * 0.35 + y * T, z: 0 };
   return { p2, p3: z(), vis: Array(33).fill(0), larg: null, enc: 1, caixa: [0, 0, w, h], ref: { x: 0, y: 0, k: 1 } };
 }
-$('conf').onclick = async () => { if (ocupado || !Q) return; travar(true); msg('Medindo o seu frame…'); try { await medirFrame(); msg('Confira as linhas acima.'); if (Q.corpo) { mostrarMedidas(); $('medidas').scrollIntoView({ block: 'start' }); } } catch (e) { msg('Não consegui medir: ' + e.message); } travar(false); };
+// Mede assim que a foto é escolhida, para as linhas já aparecerem prontas para arrastar
+function medirJa(rolar) {
+  if (ocupado || !Q || modo !== 'corpo') return; return medindo = medirAgora(rolar).finally(() => { medindo = null; });
+}
+async function medirAgora(rolar) {
+  travar(true); msg('Medindo o seu frame…');
+  try { await medirFrame(); mostrarMedidas(); msg(!Q ? 'Arraste até o frame e toque em "Usar este frame".' : 'Confira as linhas sobre a sua foto e arraste as que estiverem fora.'); if (rolar) $('medidas').scrollIntoView({ block: 'start' }); } catch (e) { console.warn(e); msg('Não consegui medir: ' + e.message); } travar(false);
+}
+$('conf').onclick = () => medirJa(true);
 async function medirFrame() { // mede o frame antes de baixar qualquer coisa, para avisar cedo
-  await carregar(); if (!Q.corpo) { Q.corpo = await corpoDaBusca() || corpoManual(); mostrarMedidas(); }
-  avisar(); return Q.corpo;
+  await carregar(); while (Q && !Q.corpo) { const alvo = Q, c = await corpoDaBusca() || corpoManual(); if (Q === alvo) { Q.corpo = c; mostrarMedidas(); } } // trocou de foto no meio: mede a nova
+ 
+  avisar(); return Q?.corpo;
 }
 async function procurarCorpo() {
   travar(true); $('res').hidden = true; const t0 = performance.now();
@@ -623,7 +634,7 @@ function pintar(alvo, par) {
   $('res').scrollIntoView({ block: 'start' });
 }
 $('copiar').onclick = async () => {
-  const t = 'RELATÓRIO BUSCA REVERSA v17\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
+  const t = 'RELATÓRIO BUSCA REVERSA v18\n' + JSON.stringify({ ajuste: M.AJUSTE, corpo: C.AJUSTE, faltou: $('falta').value, busca: diag, notas: notas.map(({ chave, ...n }) => n) });
   $('rel').value = t;
   try { await navigator.clipboard.writeText(t); $('cont').textContent = 'Copiado. Cole na conversa.'; } catch (e) { $('rel').hidden = false; $('rel').select(); $('cont').textContent = 'Selecione e copie o texto abaixo.'; }
 };
