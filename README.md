@@ -13,3 +13,9 @@ A comparação de corpo mede semelhança. Ela não identifica pessoas.
 - `corpo/corpo.js`: proporção entre peito, cintura e quadril
 - `fontes.js`: acervos abertos
 - `corpo/visao.mjs`, `corpo/vision_wasm_internal.*`, `corpo/pose.bin`: MediaPipe, do Google, licença Apache 2.0 (`corpo/LICENCA-MEDIAPIPE.txt`)
+
+## Projeção do peito
+
+A largura sozinha não separa um peito reto de um projetado. `corpo/projecao.js` estima a profundidade da foto e mede quanto o peito avança além da reta entre o colo e a cintura. Só é usada em quem já passou pela largura, e só recusa os opostos (reto contra projetado). Em bonecos de teste, com o corpo virado até 25°, separou reto de projetado em todos os casos; não separa médio de grande. Não foi conferida em fotos diferentes da mesma pessoa.
+
+Modelos: Depth Anything V2 Small (Apache 2.0, versão de 8 bits, em `prof1.bin` e `prof2.bin`) e ONNX Runtime Web (MIT). São 47 MB, baixados uma vez.
